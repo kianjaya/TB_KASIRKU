@@ -1,7 +1,8 @@
 /* ==========================================================================
-   app.js — Pengendali SPA Zero-Latency TB. Kian Jaya (12 Menu + 6 Tab Setelan)
+   app.js — Pengendali SPA Zero-Latency TB. Kian Jaya (v2.3.0)
    0ms Client-Side Router • Optimistic UI • Multi-Satuan • Parallel Bills •
-   Thermal 58/80mm • Tagihan 1-Bukti • WA Fonnte & CRM • QR HMAC • Migrasi DB
+   Inline Kasir Stepper • Live Ribuan Formatter • Auto SKU Inisial & Kapital •
+   Mobile Zero-Horizontal-Scroll Cards • Thermal 58/80mm • QR HMAC • Migrasi DB
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -10,27 +11,27 @@
   const Printer = global.StrukPrinter;
 
   // ------------------------------------------------------------------------
-  // STATE UI LOKAL (Filter, Tab Aktif & Preferensi Perangkat)
+  // STATE UI LOKAL
   // ------------------------------------------------------------------------
   const UI = {
     page: 'beranda',
-    stokTab: 'masuk',          // masuk | keluar | opname | supplier
-    piutangTab: 'piutang',     // piutang | titipan | tagihan
-    pelangganTab: 'master',    // master | crm
-    absensiTab: 'absensi',     // absensi | gaji
-    settingsTab: 'toko',       // toko | akses | pengingat | karyawan | migrasi | cadangan
+    stokTab: 'masuk',
+    piutangTab: 'piutang',
+    pelangganTab: 'master',
+    absensiTab: 'absensi',
+    settingsTab: 'toko',
     dropdownKey: 'opsi_kategori',
 
-    // Filter halaman
     barangQ: '',
     barangKat: '',
     barangStok: '',
     barangLok: '',
     selectedBarangIds: {},
+    skuManualEdited: false,
 
     posQ: '',
     posKat: 'SEMUA',
-    selectedUnitByBarang: {},  // { [BarangID]: { satuan, isi, harga } }
+    selectedUnitByBarang: {},
     mobileCartOpen: false,
 
     riwayatQ: '',
@@ -49,7 +50,7 @@
   };
 
   // ------------------------------------------------------------------------
-  // IKON SVG RINGKAS & KONSISTEN (ui-ux-pro-max: tanpa emoji acak di navigasi)
+  // IKON SVG KONSISTEN (Termasuk Ikon Aksi Edit, Salin, Hapus Menyamping)
   // ------------------------------------------------------------------------
   const ICONS = {
     beranda: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>',
@@ -65,7 +66,12 @@
     persetujuan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
     pengaturan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
     lainnya: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/><circle cx="5" cy="12" r="1.5"/></svg>',
-    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>',
+    edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>',
+    bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+    cart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>'
   };
 
   const MENU_DEFS = [
@@ -84,7 +90,7 @@
   ];
 
   // ------------------------------------------------------------------------
-  // HELPER FORMAT & DOM
+  // HELPER FORMAT ANGKA RIBUAN OTOMATIS, KAPITAL & INISIAL SKU
   // ------------------------------------------------------------------------
   function $(id) { return document.getElementById(id); }
 
@@ -93,18 +99,106 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // Parser aman untuk angka ribuan bertitik Indonesia ("1.250.000" -> 1250000) maupun desimal ("0.5" -> 0.5)
+  function toNum(v) {
+    if (typeof v === 'number') return isNaN(v) ? 0 : v;
+    let s = String(v === null || v === undefined ? '' : v).replace(/Rp\s*/gi, '').trim();
+    if (!s) return 0;
+    if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) {
+      s = s.replace(/\./g, '').replace(',', '.');
+    } else if (s.indexOf(',') > -1 && s.indexOf('.') === -1) {
+      s = s.replace(',', '.');
+    } else {
+      s = s.replace(/[^\d.-]/g, '');
+    }
+    const n = Number(s);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function fmtRibuan(n) {
+    const val = Math.round(toNum(n));
+    if (val === 0 && (n === '' || n === null || n === undefined)) return '';
+    return val.toLocaleString('id-ID');
+  }
+
   function rp(n) {
-    return 'Rp ' + Math.round(Number(n || 0)).toLocaleString('id-ID');
+    return 'Rp ' + Math.round(toNum(n)).toLocaleString('id-ID');
   }
 
   function num(n) {
-    return Number(n || 0).toLocaleString('id-ID');
+    return toNum(n).toLocaleString('id-ID');
   }
 
-  function toNum(v) {
-    if (typeof v === 'number') return isNaN(v) ? 0 : v;
-    const n = Number(String(v || '').replace(/[^\d.-]/g, ''));
-    return isNaN(n) ? 0 : n;
+  // Format setiap awal kata & setelah spasi menjadi huruf Kapital
+  function capitalizeWords(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/(^|\s)([a-zA-Z])/g, (m, sp, ch) => sp + ch.toUpperCase());
+  }
+
+  // Bangkitkan Kode SKU dari Inisial Nama Barang (misal: "Semen Gresik 50kg" -> "SG001", "Paku 1-3" -> "PAK001")
+  function generateSkuFromName(nama, skipId) {
+    const clean = String(nama || '').toUpperCase().replace(/[^A-Z0-9\s]/g, ' ').trim();
+    if (!clean) return '';
+    const words = clean.split(/\s+/).filter(Boolean);
+    const alphaWords = words.filter(w => /[A-Z]/.test(w));
+    let prefix = 'BRG';
+    if (alphaWords.length === 1) {
+      prefix = alphaWords[0].replace(/[^A-Z]/g, '').slice(0, 3) || 'BRG';
+    } else if (alphaWords.length > 1) {
+      prefix = alphaWords.map(w => (w.match(/[A-Z]/) || [''])[0]).join('').slice(0, 4) || 'BRG';
+    }
+
+    let maxSeq = 0;
+    const list = (Store.data && Store.data.barang) || [];
+    list.forEach(b => {
+      if (skipId && b.ID === skipId) return;
+      const k = String(b.Kode || '').toUpperCase().replace(/-/g, '');
+      if (k.startsWith(prefix)) {
+        const rest = k.slice(prefix.length);
+        if (/^\d+$/.test(rest)) {
+          const seq = parseInt(rest, 10);
+          if (seq > maxSeq) maxSeq = seq;
+        }
+      }
+    });
+    return prefix + String(maxSeq + 1).padStart(3, '0');
+  }
+
+  // Format angka ribuan live saat mengetik dengan menjaga posisi kursor
+  function formatRupiahInputLive(inp) {
+    const raw = String(inp.value || '');
+    const selStart = inp.selectionStart || raw.length;
+    const digitsBeforeCursor = raw.slice(0, selStart).replace(/\D/g, '').length;
+    const allDigits = raw.replace(/\D/g, '');
+    if (!allDigits) {
+      inp.value = '';
+      return;
+    }
+    const numVal = parseInt(allDigits, 10);
+    const formatted = isNaN(numVal) ? '' : numVal.toLocaleString('id-ID');
+    inp.value = formatted;
+
+    // Kembalikan posisi kursor tepat setelah jumlah digit yang sama
+    let seenDigits = 0;
+    let newPos = formatted.length;
+    if (digitsBeforeCursor === 0) {
+      newPos = 0;
+    } else {
+      for (let i = 0; i < formatted.length; i++) {
+        if (/\d/.test(formatted[i])) seenDigits++;
+        if (seenDigits === digitsBeforeCursor) {
+          newPos = i + 1;
+          break;
+        }
+      }
+    }
+    try { inp.setSelectionRange(newPos, newPos); } catch (e) {}
+  }
+
+  function cleanWaLink(hp) {
+    const s = String(hp === null || hp === undefined ? '' : hp).replace(/[^\d]/g, '');
+    if (!s) return '';
+    return s.startsWith('0') ? ('62' + s.slice(1)) : (s.startsWith('8') ? ('62' + s) : s);
   }
 
   function fmtDate(iso) {
@@ -139,9 +233,9 @@
   }
 
   function getUnitsForBarang(b) {
-    const base = { satuan: b.Satuan || 'Pcs', isi: 1, harga: toNum(b.HargaJual) };
+    const base = { satuan: String(b.Satuan || 'Pcs'), isi: 1, harga: toNum(b.HargaJual) };
     const extras = parseJsonList(b.Konversi, []).map(u => ({
-      satuan: u.satuan || u.Satuan || 'Pak',
+      satuan: String(u.satuan || u.Satuan || 'Pak'),
       isi: toNum(u.isi || u.Isi || 1),
       harga: toNum(u.harga || u.Harga || Math.round(toNum(b.HargaJual) * toNum(u.isi || 1)))
     })).filter(u => u.satuan && u.isi > 0);
@@ -205,12 +299,11 @@
     if (def.adminOnly && !isAdmin()) return false;
     if (def.perm && !isAdmin()) {
       const s = (Store.data && Store.data.pengaturan) || {};
-      if (s[def.perm] === '0') return false;
+      if (String(s[def.perm]) === '0') return false;
     }
     return true;
   }
 
-  // Pertahankan posisi scroll tab & pusatkan tab aktif (PRD 5.15)
   function centerActiveTab() {
     requestAnimationFrame(() => {
       document.querySelectorAll('.tab-bar .tab-btn.active').forEach(btn => {
@@ -223,7 +316,7 @@
   }
 
   // ------------------------------------------------------------------------
-  // ROUTER SPA 0ms (Anti-Reload, 100% Aman di Iframe & PWA)
+  // ROUTER SPA 0ms
   // ------------------------------------------------------------------------
   function navigateTo(pageId, opts) {
     opts = opts || {};
@@ -247,14 +340,14 @@
   }
 
   // ------------------------------------------------------------------------
-  // RENDER CHROME (Sidebar, Topbar, Sync Pill, Mobile Bottom Nav)
+  // RENDER CHROME (Fixed Sidebar, Topbar, Mobile Pill Nav)
   // ------------------------------------------------------------------------
   function renderChrome() {
     if (!Store.session || !Store.data) return;
     const u = Store.session.user;
     const s = Store.data.pengaturan || {};
     const storeName = s.toko_nama || 'TB. Kian Jaya';
-    const initials = String(u.Nama || 'AT').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+    const initials = String(u.Nama || 'AT').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 
     $('sidebar-store-name').textContent = storeName;
     $('topbar-store-name').textContent = storeName;
@@ -263,9 +356,10 @@
     $('sidebar-user-name').textContent = u.Nama;
     $('sidebar-user-role').textContent = isAdmin() ? 'Administrator (Owner)' : 'Karyawan Kasir';
     $('topbar-role').textContent = isAdmin() ? 'ADMIN TOKO (OWNER)' : 'KASIR COUNTER';
+    if ($('mob-role-badge')) $('mob-role-badge').textContent = isAdmin() ? 'OWNER' : 'KASIR';
 
     const hm = new Date().toTimeString().slice(0, 5);
-    const isSore = hm >= (s.shift_sore || '15:00');
+    const isSore = hm >= String(s.shift_sore || '15:00');
     $('topbar-shift').textContent = isSore
       ? `Shift Sore (${s.shift_sore || '15:00'}–${s.shift_selesai || '21:00'})`
       : `Shift Pagi (${s.shift_pagi || '07:00'}–${s.shift_sore || '15:00'})`;
@@ -273,7 +367,6 @@
     const curDef = MENU_DEFS.find(m => m.id === UI.page);
     $('topbar-page-title').textContent = UI.page === 'lainnya' ? 'Pusat Operasional' : (curDef ? curDef.label : 'Beranda');
 
-    // Status Sinkronisasi & Offline Banner
     const pill = $('sync-status-pill');
     const pillTxt = $('sync-status-text');
     const banner = $('offline-banner');
@@ -295,16 +388,14 @@
       $('offline-banner-text').textContent = `🔄 Mengirim ${qLen} antrean offline ke Google Sheets...`;
     } else {
       pill.className = 'sync-pill';
-      pillTxt.textContent = 'Tersinkron';
+      pillTxt.textContent = Store.lastSyncMs ? `Tersinkron • ${Store.lastSyncMs} ms` : 'Tersinkron';
       banner.hidden = true;
     }
 
-    // Hitung badge persetujuan & pengingat
     const pendingAcc = (Store.data.persetujuan || []).filter(x => x.Status === 'Menunggu').length;
     const dueReminders = getDueReminders().length;
     $('notif-bell-dot').hidden = (pendingAcc + dueReminders) === 0;
 
-    // Sidebar Menu Render
     let navHtml = '';
     let lastGroup = '';
     MENU_DEFS.filter(canAccessMenu).forEach(m => {
@@ -324,7 +415,6 @@
     });
     $('sidebar-nav').innerHTML = navHtml;
 
-    // Mobile Bottom Pill Nav (5 Items)
     const mobItems = [
       { id: 'beranda', label: 'Beranda', icon: ICONS.beranda },
       { id: 'barang', label: 'Barang', icon: ICONS.barang },
@@ -336,7 +426,7 @@
     $('mobile-bottom-nav').innerHTML = mobItems.map(it => {
       const act = it.id === UI.page || (it.id === 'lainnya' && !inPrimary4);
       return `
-        <button type="button" class="mob-nav-item ${act ? 'active' : ''}" onclick="App.navigateTo('${it.id}')">
+        <button type="button" class="mob-nav-item ${act ? 'active' : ''}" onclick="App.navigateTo('${it.id}')" aria-label="${it.label}">
           ${it.icon}
           <span>${it.label}</span>
         </button>
@@ -350,40 +440,45 @@
     const nowMs = Date.now();
     return (d.jadwalPengingat || []).filter(j => {
       if (j.Status !== 'Aktif') return false;
-      const t = Date.parse(j.JatuhTempo || '');
+      const t = Date.parse(String(j.JatuhTempo || ''));
       if (isNaN(t)) return false;
       return Math.ceil((t - nowMs) / 86400000) <= batas;
     });
   }
 
   // ------------------------------------------------------------------------
-  // DISPATCHER VIEW UTAMA
+  // DISPATCHER VIEW UTAMA (Dengan Pelindung Error agar Menu Selalu Terbuka)
   // ------------------------------------------------------------------------
   function renderCurrentView() {
     const vc = $('view-container');
     if (!vc || !Store.data) return;
     vc.classList.toggle('flush-pos', UI.page === 'kasir');
 
-    switch (UI.page) {
-      case 'beranda':     vc.innerHTML = viewBeranda(); break;
-      case 'barang':      vc.innerHTML = viewBarang(); break;
-      case 'kasir':       vc.innerHTML = viewKasir(); break;
-      case 'riwayat':     vc.innerHTML = viewRiwayat(); break;
-      case 'pelanggan':   vc.innerHTML = viewPelanggan(); break;
-      case 'stok':        vc.innerHTML = viewStok(); centerActiveTab(); break;
-      case 'pengeluaran': vc.innerHTML = viewPengeluaran(); break;
-      case 'piutang':     vc.innerHTML = viewPiutang(); centerActiveTab(); break;
-      case 'kendaraan':   vc.innerHTML = viewKendaraan(); break;
-      case 'absensi':     vc.innerHTML = viewAbsensi(); centerActiveTab(); break;
-      case 'persetujuan': vc.innerHTML = viewPersetujuan(); break;
-      case 'pengaturan':  vc.innerHTML = viewPengaturan(); centerActiveTab(); updateLiveStrukPreview(); break;
-      case 'lainnya':     vc.innerHTML = viewPusatOperasional(); break;
-      default:            vc.innerHTML = viewBeranda();
+    try {
+      switch (UI.page) {
+        case 'beranda':     vc.innerHTML = viewBeranda(); break;
+        case 'barang':      vc.innerHTML = viewBarang(); break;
+        case 'kasir':       vc.innerHTML = viewKasir(); break;
+        case 'riwayat':     vc.innerHTML = viewRiwayat(); break;
+        case 'pelanggan':   vc.innerHTML = viewPelanggan(); centerActiveTab(); break;
+        case 'stok':        vc.innerHTML = viewStok(); centerActiveTab(); break;
+        case 'pengeluaran': vc.innerHTML = viewPengeluaran(); break;
+        case 'piutang':     vc.innerHTML = viewPiutang(); centerActiveTab(); break;
+        case 'kendaraan':   vc.innerHTML = viewKendaraan(); break;
+        case 'absensi':     vc.innerHTML = viewAbsensi(); centerActiveTab(); break;
+        case 'persetujuan': vc.innerHTML = viewPersetujuan(); break;
+        case 'pengaturan':  vc.innerHTML = viewPengaturan(); centerActiveTab(); updateLiveStrukPreview(); break;
+        case 'lainnya':     vc.innerHTML = viewPusatOperasional(); break;
+        default:            vc.innerHTML = viewBeranda();
+      }
+    } catch (err) {
+      console.error('Render error pada halaman ' + UI.page + ':', err);
+      vc.innerHTML = `<div class="card"><h3 class="text-danger">Gagal menampilkan halaman</h3><p>${esc(err.message)}</p></div>`;
     }
   }
 
   // ========================================================================
-  // VIEW 1: BERANDA DASHBOARD (screen (01).png)
+  // VIEW 1: BERANDA DASHBOARD (2x2 Compact Mobile KPI + Kartu Tanpa Geser)
   // ========================================================================
   function viewBeranda() {
     const d = Store.data;
@@ -401,16 +496,16 @@
     const kndMap = {};
     (d.kendaraan || []).forEach(k => { kndMap[k.ID] = k; });
     const reminders = (d.jadwalPengingat || []).filter(j => j.Status === 'Aktif').slice(0, 4);
-    const recentTx = (d.transaksi || []).slice().sort((a, b) => String(b.Tanggal).localeCompare(String(a.Tanggal))).slice(0, 6);
+    const recentTx = (d.transaksi || []).slice().sort((a, b) => String(b.Tanggal || '').localeCompare(String(a.Tanggal || ''))).slice(0, 6);
 
     return `
       ${isAdmin() && pendingAcc.length > 0 ? `
         <div class="admin-alert-bar">
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <span class="badge badge-warning">ADMIN ONLY</span>
-            <span><b>${pendingAcc.length} permintaan perubahan/opname</b> menunggu persetujuan Admin</span>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="badge badge-warning">ADMIN</span>
+            <span><b>${pendingAcc.length} pengajuan kasir/opname</b> menunggu persetujuan</span>
           </div>
-          <button type="button" class="btn btn-sm" style="background:#fff;color:#0F172A;" onclick="App.navigateTo('persetujuan')">Tinjau Sekarang &rarr;</button>
+          <button type="button" class="btn btn-sm" style="background:#fff;color:#0F172A;" onclick="App.navigateTo('persetujuan')">Tinjau &rarr;</button>
         </div>
       ` : ''}
 
@@ -418,33 +513,36 @@
         <div class="kpi-card">
           <div class="kpi-top"><span class="kpi-label">Total Penjualan Hari Ini</span><span class="kpi-icon">${ICONS.pengeluaran}</span></div>
           <div class="kpi-value tnum">${rp(omsetToday)}</div>
-          <div class="kpi-sub"><span class="text-success fw-600">${txToday.length} transaksi aktif</span><span>Rata-rata ${rp(txToday.length ? omsetToday / txToday.length : 0)}</span></div>
+          <div class="kpi-sub"><span>${txToday.length ? txToday.length + ' transaksi hari ini' : 'Belum ada transaksi hari ini'}</span></div>
         </div>
         <div class="kpi-card clickable" onclick="App.navigateTo('riwayat')">
           <div class="kpi-top"><span class="kpi-label">Jumlah Transaksi</span><span class="kpi-icon">${ICONS.riwayat}</span></div>
-          <div class="kpi-value tnum">${txToday.length} <small style="font-size:15px;font-weight:600;color:var(--text-muted);">Nota</small></div>
-          <div class="kpi-sub"><span>Total arsip: ${(d.transaksi || []).length} nota</span><span class="text-primary-blue fw-600">Riwayat &rarr;</span></div>
+          <div class="kpi-value tnum">${txToday.length} <small style="font-size:14px;font-weight:600;color:var(--text-muted);">Nota</small></div>
+          <div class="kpi-sub"><span>Rata-rata ${rp(txToday.length ? omsetToday / txToday.length : 0)} / nota</span></div>
         </div>
         <div class="kpi-card clickable" onclick="App.navigateTo('piutang')">
           <div class="kpi-top"><span class="kpi-label">Piutang Belum Lunas</span><span class="kpi-icon" style="background:var(--danger-bg);color:var(--danger);">${ICONS.piutang}</span></div>
           <div class="kpi-value tnum">${rp(totalPiutang)}</div>
-          <div class="kpi-sub"><span class="badge badge-danger">${piutangAktif.length} Nota Tempo</span><span>Klik kelola piutang</span></div>
+          <div class="kpi-sub"><span>${piutangAktif.length} piutang aktif</span></div>
         </div>
-        <div class="kpi-card clickable ${lowStock.length ? 'alert-border' : ''}" onclick="App.navigateTo('barang', { stokFilter: 'MENIPIS_HABIS' })" title="Klik untuk membuka Barang dengan filter stok menipis">
-          <div class="kpi-top"><span class="kpi-label">Stok Menipis (Klik Filter)</span><span class="kpi-icon" style="background:var(--warning-bg);color:var(--warning);">${ICONS.barang}</span></div>
-          <div class="kpi-value tnum">${lowStock.length} <small style="font-size:15px;font-weight:600;color:var(--text-muted);">Material</small></div>
+        <div class="kpi-card clickable ${lowStock.length ? 'alert-border' : ''}" onclick="App.navigateTo('barang', { stokFilter: 'MENIPIS_HABIS' })">
+          <div class="kpi-top"><span class="kpi-label">Stok Perlu Restok</span><span class="kpi-icon" style="background:var(--warning-bg);color:var(--warning);">${ICONS.barang}</span></div>
+          <div class="kpi-value tnum">${lowStock.length} <small style="font-size:14px;font-weight:600;color:var(--text-muted);">Material</small></div>
           <div class="kpi-sub">
-            <span><span class="badge badge-danger">${habisCount} Habis</span> <span class="badge badge-warning">${menipisCount} Menipis</span></span>
-            <span class="text-primary-blue fw-600">&rarr;</span>
+            <span>
+              ${habisCount > 0 ? `<span class="badge badge-danger">${habisCount} Habis</span> ` : ''}
+              ${menipisCount > 0 ? `<span class="badge badge-warning">${menipisCount} Menipis</span>` : ''}
+              ${lowStock.length === 0 ? '<span class="badge badge-success">Aman</span>' : ''}
+            </span>
           </div>
         </div>
       </div>
 
-      <div class="grid-2col" style="margin-bottom:18px;">
+      <div class="grid-2col" style="margin-bottom:16px;">
         <div class="card">
           <div class="card-head">
-            <div><h3>Barang Stok Menipis</h3><p>Material di bawah batas minimum gudang</p></div>
-            <button type="button" class="btn btn-sm" onclick="App.navigateTo('barang', { stokFilter: 'MENIPIS_HABIS' })">Lihat Semua (${lowStock.length})</button>
+            <div><h3>Peringatan Stok Menipis</h3><p>Material di bawah batas minimum pemesanan gudang</p></div>
+            <button type="button" class="btn btn-sm" onclick="App.navigateTo('barang', { stokFilter: 'MENIPIS_HABIS' })">Update Otomatis</button>
           </div>
           ${lowStock.length === 0 ? `<p class="text-muted">Seluruh stok material berada di atas batas aman.</p>` : `
             <div style="display:flex;flex-direction:column;gap:10px;">
@@ -453,39 +551,36 @@
                 const pct = Math.min(100, Math.max(4, Math.round((st / mn) * 100)));
                 const habis = st <= 0;
                 return `
-                  <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--r-md);background:var(--bg-elevated);">
-                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                      <div><b>${esc(b.Nama)}</b> <small class="text-muted">${esc(b.Kode)}</small></div>
+                  <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-elevated);">
+                    <div class="m-card-row">
+                      <div style="min-width:0;"><b>${esc(b.Nama)}</b> <small class="text-muted">${esc(b.Kode)}</small></div>
                       <span class="badge ${habis ? 'badge-danger' : 'badge-warning'}">${habis ? 'Habis Total' : 'Menipis'}</span>
                     </div>
                     <div style="font-size:12.5px;color:var(--text-secondary);margin-top:3px;" class="tnum">
-                      Sisa <b>${num(st)} ${esc(b.Satuan)}</b> (Batas Min: ${num(b.StokMin)} ${esc(b.Satuan)})
+                      Sisa <b class="${habis ? 'text-danger' : 'text-warning'}">${num(st)} ${esc(b.Satuan)}</b> (Batas Minimum: ${num(b.StokMin)} ${esc(b.Satuan)})
                     </div>
-                    <div class="stock-bar" style="max-width:none;"><i style="width:${habis ? 0 : pct}%;background:${habis ? 'var(--danger)' : '#D97706'};"></i></div>
+                    <div class="stock-bar full"><i style="width:${habis ? 0 : pct}%;background:${habis ? 'var(--danger)' : '#D97706'};"></i></div>
                   </div>
                 `;
               }).join('')}
             </div>
           `}
-          <div style="margin-top:14px;display:flex;justify-content:flex-end;">
-            <button type="button" class="btn btn-primary btn-sm" onclick="App.navigateTo('stok', { stokTab: 'masuk' })">+ Catat Stok Masuk</button>
-          </div>
         </div>
 
         <div class="card">
           <div class="card-head">
-            <div><h3>Pengingat Pajak &amp; Servis Armada</h3><p>Jadwal Pajak STNK, KIR &amp; Ganti Oli</p></div>
+            <div><h3>Pengingat Pajak &amp; Servis</h3><p>Jadwal Pajak STNK, KIR &amp; Ganti Oli Armada</p></div>
             <button type="button" class="btn btn-sm" onclick="App.navigateTo('kendaraan')">Kelola Armada</button>
           </div>
           ${reminders.length === 0 ? `<p class="text-muted">Belum ada jadwal pengingat pajak atau servis aktif.</p>` : `
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${reminders.map(j => {
                 const k = kndMap[j.KendaraanID] || {};
-                const days = Math.ceil((Date.parse(j.JatuhTempo) - Date.now()) / 86400000);
-                const cls = days <= 7 ? 'badge-danger' : (days <= 21 ? 'badge-warning' : 'badge-success');
+                const days = Math.ceil((Date.parse(String(j.JatuhTempo || '')) - Date.now()) / 86400000);
+                const cls = days <= 7 ? 'badge-danger' : (days <= 30 ? 'badge-warning' : 'badge-info');
                 return `
-                  <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--r-md);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                    <div>
+                  <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                    <div style="min-width:0;">
                       <div class="fw-600">${esc(k.Nama || j.KendaraanID)} <small class="text-muted">• ${esc(k.NoPolisi || '-')}</small></div>
                       <div style="font-size:12.5px;color:var(--text-secondary);">${esc(j.Judul)} — <b>${fmtDate(j.JatuhTempo)}</b></div>
                     </div>
@@ -498,18 +593,20 @@
         </div>
       </div>
 
-      <div class="table-card">
-        <div style="padding:16px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border-subtle);">
-          <div><h3 style="font-size:17px;">Transaksi Terbaru</h3><small class="text-muted">Klik nomor transaksi untuk membuka detail &amp; cetak struk</small></div>
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:15px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--border-subtle);">
+          <div><h3 style="font-size:16.5px;">Transaksi Terbaru</h3><small class="text-muted">Ketuk transaksi untuk melihat nota &amp; cetak struk</small></div>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-sm" onclick="App.navigateTo('riwayat')">Lihat Semua Riwayat</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="App.navigateTo('kasir')">+ Buka Kasir</button>
+            <button type="button" class="btn btn-sm" onclick="App.navigateTo('riwayat')">Semua Riwayat</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="App.navigateTo('kasir')">+ Kasir</button>
           </div>
         </div>
-        <div class="table-wrap">
+
+        <!-- Tabel Desktop -->
+        <div class="table-wrap desktop-only">
           <table class="data-table">
             <thead>
-              <tr><th>No. Transaksi</th><th>Waktu</th><th>Pelanggan</th><th>Kasir</th><th class="text-right">Total Belanja</th><th>Metode</th><th>Status</th><th class="text-right">Aksi</th></tr>
+              <tr><th>No. Transaksi</th><th>Waktu</th><th>Pelanggan</th><th>Kasir</th><th class="text-right">Total</th><th>Metode</th><th>Status</th><th class="text-right">Aksi</th></tr>
             </thead>
             <tbody>
               ${recentTx.length === 0 ? `<tr><td colspan="8" class="text-center text-muted">Belum ada transaksi.</td></tr>` : recentTx.map(t => `
@@ -521,13 +618,28 @@
                   <td class="text-right fw-700 tnum">${rp(t.Total)}</td>
                   <td><span class="badge badge-neutral">${esc(t.Metode)}</span></td>
                   <td>${renderTxStatusBadge(t.Status)}</td>
-                  <td class="text-right">
-                    <button type="button" class="btn btn-sm" onclick="App.openReceiptModal('${esc(t.No)}')">Nota / Cetak</button>
-                  </td>
+                  <td class="text-right"><button type="button" class="btn btn-sm" onclick="App.openReceiptModal('${esc(t.No)}')">Nota</button></td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
+        </div>
+
+        <!-- Kartu Mobile Simpel Tanpa Geser -->
+        <div class="mobile-only" style="padding:12px;">
+          ${recentTx.length === 0 ? `<p class="text-center text-muted">Belum ada transaksi.</p>` : recentTx.map(t => `
+            <div class="m-card" onclick="App.openReceiptModal('${esc(t.No)}')" style="cursor:pointer;">
+              <div class="m-card-row">
+                <span class="tx-link">#${esc(t.No)}</span>
+                ${renderTxStatusBadge(t.Status)}
+              </div>
+              <div class="m-card-row">
+                <b style="font-size:14.5px;">${esc(t.Pelanggan)}</b>
+                <b class="tnum" style="font-size:15px;">${rp(t.Total)}</b>
+              </div>
+              <div class="text-muted" style="font-size:12px;">${fmtDateTime(t.Tanggal)} • ${esc(t.Kasir)} • ${esc(t.Metode)}</div>
+            </div>
+          `).join('')}
         </div>
       </div>
     `;
@@ -535,15 +647,26 @@
 
   function renderTxStatusBadge(st) {
     if (st === 'Selesai') return '<span class="badge badge-success">● Selesai</span>';
-    if (st === 'Piutang') return '<span class="badge badge-warning">● Piutang Tempo</span>';
+    if (st === 'Piutang') return '<span class="badge badge-warning">● Piutang</span>';
     if (st === 'Menunggu Persetujuan') return '<span class="badge badge-warning">● Menunggu Acc</span>';
-    if (st === 'Batal') return '<span class="badge badge-danger">● Void / Batal</span>';
+    if (st === 'Batal') return '<span class="badge badge-danger">● Batal</span>';
     return `<span class="badge badge-neutral">${esc(st)}</span>`;
   }
 
   // ========================================================================
-  // VIEW 2: KATALOG & MANAJEMEN STOK BARANG (screen.png)
+  // VIEW 2: BARANG (Ikon Menyamping + Kartu Mobile Tanpa Geser)
   // ========================================================================
+  function renderBarangActionButtons(id) {
+    if (!isAdmin()) return '';
+    return `
+      <div class="action-row-inline">
+        <button type="button" class="act-icon-btn" title="Ubah Barang" aria-label="Ubah Barang" onclick="App.openBarangModal('${esc(id)}')">${ICONS.edit}</button>
+        <button type="button" class="act-icon-btn" title="Salin Barang (Varian Baru)" aria-label="Salin Barang" onclick="App.openBarangModal('${esc(id)}', true)">${ICONS.copy}</button>
+        <button type="button" class="act-icon-btn danger" title="Hapus Barang" aria-label="Hapus Barang" onclick="App.hapusBarang('${esc(id)}')">${ICONS.trash}</button>
+      </div>
+    `;
+  }
+
   function viewBarang() {
     const d = Store.data;
     const s = d.pengaturan || {};
@@ -552,7 +675,7 @@
     const q = UI.barangQ.toLowerCase().trim();
 
     const filtered = (d.barang || []).filter(b => {
-      if (q && !(String(b.Nama).toLowerCase().includes(q) || String(b.Kode).toLowerCase().includes(q) || String(b.Barcode).includes(q))) return false;
+      if (q && !(String(b.Nama || '').toLowerCase().includes(q) || String(b.Kode || '').toLowerCase().includes(q) || String(b.Barcode || '').includes(q))) return false;
       if (UI.barangKat && b.Kategori !== UI.barangKat) return false;
       if (UI.barangLok && b.Lokasi !== UI.barangLok) return false;
       const st = toNum(b.Stok), mn = toNum(b.StokMin);
@@ -568,12 +691,12 @@
     return `
       <div class="page-header">
         <div>
-          <h1>Katalog &amp; Manajemen Stok Barang</h1>
-          <p>Kelola daftar material bangunan, multi-satuan bertingkat, harga modal &amp; markup jual, serta foto barang.</p>
+          <h1>Katalog &amp; Stok Barang</h1>
+          <p>Kelola material bangunan, multi-satuan, harga modal &amp; jual, serta foto produk.</p>
         </div>
         <div class="header-actions">
           ${isAdmin() ? `<button type="button" class="btn" onclick="App.openBulkBarangModal()">✎ Ubah Massal ${selectedCount ? '(' + selectedCount + ')' : ''}</button>` : ''}
-          <button type="button" class="btn" onclick="App.exportBarangCsv()">⬇ Ekspor CSV</button>
+          <button type="button" class="btn" onclick="App.exportBarangCsv()">⬇ CSV</button>
           ${isAdmin() ? `<button type="button" class="btn btn-primary" onclick="App.openBarangModal()">+ Tambah Barang</button>` : ''}
         </div>
       </div>
@@ -584,24 +707,25 @@
           <input id="search-barang-input" class="input" type="search" placeholder="Cari nama barang, kode SKU, atau scan barcode..." value="${esc(UI.barangQ)}" oninput="App.setFilter('barangQ', this.value)">
           <span class="kbd-hint">F2</span>
         </div>
-        <select class="input" style="width:auto;min-width:165px;" onchange="App.setFilter('barangKat', this.value)">
+        <select class="input" style="width:auto;min-width:155px;flex:1 1 155px;" onchange="App.setFilter('barangKat', this.value)">
           <option value="">Semua Kategori</option>
           ${kategoris.map(k => `<option value="${esc(k)}" ${UI.barangKat === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}
         </select>
-        <select class="input" style="width:auto;min-width:165px;" onchange="App.setFilter('barangStok', this.value)">
+        <select class="input" style="width:auto;min-width:155px;flex:1 1 155px;" onchange="App.setFilter('barangStok', this.value)">
           <option value="" ${UI.barangStok === '' ? 'selected' : ''}>Semua Status Stok</option>
           <option value="TERSEDIA" ${UI.barangStok === 'TERSEDIA' ? 'selected' : ''}>Tersedia Aman</option>
           <option value="MENIPIS_HABIS" ${UI.barangStok === 'MENIPIS_HABIS' ? 'selected' : ''}>Menipis &amp; Habis</option>
           <option value="MENIPIS" ${UI.barangStok === 'MENIPIS' ? 'selected' : ''}>Menipis Saja</option>
           <option value="HABIS" ${UI.barangStok === 'HABIS' ? 'selected' : ''}>Habis (0)</option>
         </select>
-        <select class="input" style="width:auto;min-width:165px;" onchange="App.setFilter('barangLok', this.value)">
+        <select class="input" style="width:auto;min-width:155px;flex:1 1 155px;" onchange="App.setFilter('barangLok', this.value)">
           <option value="">Semua Lokasi Rak</option>
           ${lokasis.map(l => `<option value="${esc(l)}" ${UI.barangLok === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}
         </select>
       </div>
 
-      <div class="table-card">
+      <!-- TABEL DESKTOP -->
+      <div class="table-card desktop-only">
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -613,7 +737,7 @@
                 <th class="text-right">Harga Jual</th>
                 <th>Stok Fisik</th>
                 <th>Status</th>
-                ${isAdmin() ? `<th class="text-right">Aksi</th>` : ''}
+                ${isAdmin() ? `<th class="text-right" style="width:130px;">Aksi</th>` : ''}
               </tr>
             </thead>
             <tbody>
@@ -625,7 +749,7 @@
                 const statusBadge = st <= 0
                   ? '<span class="badge badge-danger">Habis</span>'
                   : (st <= mn ? '<span class="badge badge-warning">Menipis</span>' : '<span class="badge badge-success">Tersedia</span>');
-                const barPct = st <= 0 ? 0 : Math.min(100, Math.round((st / Math.max(1, mn * 3)) * 100));
+                const barPct = st <= 0 ? 0 : Math.min(100, Math.round((st / Math.max(1, (mn || 10) * 2)) * 100));
                 const barCol = st <= 0 ? 'var(--danger)' : (st <= mn ? '#D97706' : '#16A34A');
 
                 return `
@@ -650,22 +774,14 @@
                       ${isAdmin() && markup !== null ? `<small class="text-success fw-600">+${markup}%</small>` : ''}
                     </td>
                     <td class="tnum">
-                      <div style="display:flex;justify-content:space-between;max-width:150px;font-size:13px;">
+                      <div style="display:flex;justify-content:space-between;max-width:150px;font-size:13px;gap:6px;">
                         <b class="${st <= 0 ? 'text-danger' : (st <= mn ? 'text-warning' : '')}">${num(st)} ${esc(b.Satuan)}</b>
                         <small class="text-muted">Min: ${num(mn)}</small>
                       </div>
                       <div class="stock-bar"><i style="width:${barPct}%;background:${barCol};"></i></div>
                     </td>
                     <td>${statusBadge}</td>
-                    ${isAdmin() ? `
-                      <td class="text-right">
-                        <div style="display:inline-flex;gap:4px;">
-                          <button type="button" class="btn btn-sm" title="Ubah Barang" onclick="App.openBarangModal('${esc(b.ID)}')">✎</button>
-                          <button type="button" class="btn btn-sm" title="Salin Barang (Varian Baru)" onclick="App.openBarangModal('${esc(b.ID)}', true)">❐</button>
-                          <button type="button" class="btn btn-danger btn-sm" title="Hapus Barang" onclick="App.hapusBarang('${esc(b.ID)}')">🗑</button>
-                        </div>
-                      </td>
-                    ` : ''}
+                    ${isAdmin() ? `<td class="text-right">${renderBarangActionButtons(b.ID)}</td>` : ''}
                   </tr>
                 `;
               }).join('')}
@@ -676,11 +792,54 @@
           Menampilkan ${filtered.length} dari ${(d.barang || []).length} barang
         </div>
       </div>
+
+      <!-- KARTU MOBILE TANPA GESER (Ikon Edit, Salin, Hapus Menyamping Rapi!) -->
+      <div class="mobile-only">
+        ${filtered.length === 0 ? `<div class="card text-center text-muted">Tidak ada barang yang cocok.</div>` : filtered.map(b => {
+          const st = toNum(b.Stok), mn = toNum(b.StokMin);
+          const beli = toNum(b.HargaBeli), jual = toNum(b.HargaJual);
+          const statusBadge = st <= 0
+            ? '<span class="badge badge-danger">Habis</span>'
+            : (st <= mn ? '<span class="badge badge-warning">Menipis</span>' : '<span class="badge badge-success">Tersedia</span>');
+          const barPct = st <= 0 ? 0 : Math.min(100, Math.round((st / Math.max(1, (mn || 10) * 2)) * 100));
+          const barCol = st <= 0 ? 'var(--danger)' : (st <= mn ? '#D97706' : 'var(--primary)');
+
+          return `
+            <div class="m-card">
+              <div class="m-card-row" style="align-items:flex-start;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                  ${isAdmin() ? `<input type="checkbox" style="width:18px;height:18px;" ${UI.selectedBarangIds[b.ID] ? 'checked' : ''} onchange="App.toggleSelectBarang('${esc(b.ID)}', this.checked)">` : ''}
+                  <div class="m-thumb-box">${b.Foto ? `<img src="${esc(b.Foto)}" alt="">` : ICONS.barang}</div>
+                  <div style="min-width:0;">
+                    <div class="prod-sku">${esc(b.Kode)}</div>
+                    <div class="fw-700" style="font-size:15px;line-height:1.25;">${esc(b.Nama)}</div>
+                    <div class="text-muted" style="font-size:12px;">${esc(b.Kategori)}${b.Lokasi ? ' • ' + esc(b.Lokasi) : ''}</div>
+                  </div>
+                </div>
+                ${statusBadge}
+              </div>
+
+              <div>
+                <div class="m-card-row">
+                  <div class="tnum"><b class="text-primary-blue" style="font-size:16px;">${rp(jual)}</b> <span class="text-muted" style="font-size:12.5px;">/ ${esc(b.Satuan)}</span></div>
+                  <div class="tnum" style="font-size:13px;"><b>${num(st)}</b> <span class="text-muted">/ min ${num(mn)}</span></div>
+                </div>
+                <div class="stock-bar full"><i style="width:${barPct}%;background:${barCol};"></i></div>
+              </div>
+
+              <div class="m-card-row" style="padding-top:4px;border-top:1px solid var(--border-subtle);">
+                <span class="text-muted tnum" style="font-size:12.5px;">${isAdmin() ? 'Modal ' + rp(beli) : esc(b.Barcode || 'Siap Jual')}</span>
+                ${renderBarangActionButtons(b.ID)}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
     `;
   }
 
   // ========================================================================
-  // VIEW 3: KASIR POS COUNTER & BILL PARALEL (screen (03).png & (02).png)
+  // VIEW 3: KASIR POS (Stepper Kurang & Tambah Langsung di Kartu Produk!)
   // ========================================================================
   function getActiveBill() {
     if (!Store.bills.length) Store.bills = [Store.newEmptyBill('Bill 1')];
@@ -710,29 +869,37 @@
 
     const products = (d.barang || []).filter(b => {
       if (UI.posKat !== 'SEMUA' && b.Kategori !== UI.posKat) return false;
-      if (q && !(String(b.Nama).toLowerCase().includes(q) || String(b.Kode).toLowerCase().includes(q) || String(b.Barcode).includes(q))) return false;
+      if (q && !(String(b.Nama || '').toLowerCase().includes(q) || String(b.Kode || '').toLowerCase().includes(q) || String(b.Barcode || '').includes(q))) return false;
       return true;
     });
 
     return `
       <div class="pos-layout">
-        <!-- ZONA KIRI: KATALOG & SCANNER -->
+        <!-- ZONA KIRI: KATALOG & INLINE STEPPER -->
         <div class="pos-catalog">
-          <div style="display:flex;gap:10px;flex-wrap:wrap;">
-            <div class="search-box" style="margin:0;">
-              ${ICONS.search}
-              <input id="pos-search-input" class="input" type="search" placeholder="Scan barcode (Enter otomatis tambah), ketik SKU atau nama barang..." value="${esc(UI.posQ)}" oninput="App.onPosSearchInput(this.value)" onkeydown="App.onPosSearchKey(event)">
-              <span class="kbd-hint">F2</span>
-            </div>
+          <!-- Baris Bill Ringkas Khusus Mobile (Persis Gambar 6) -->
+          <div class="pos-mob-billbar">
+            <button type="button" class="pos-mob-bill-active" onclick="App.toggleMobileCart(true)">
+              <div class="fw-700" style="font-size:13.5px;">${esc(bill.label)}</div>
+              <div class="text-muted tnum" style="font-size:12px;">${bill.items.length} item • ${rp(totals.total)}</div>
+            </button>
+            ${Store.bills.length > 1 ? `<button type="button" class="btn" onclick="App.openBillSwitcherModal()" title="Pilih Bill Tertahan">⋯ (${Store.bills.length})</button>` : ''}
+            <button type="button" class="btn btn-primary" onclick="App.addParallelBill()">+ Bill Baru</button>
+          </div>
+
+          <div class="search-box" style="margin:0;flex:none;">
+            ${ICONS.search}
+            <input id="pos-search-input" class="input" type="search" placeholder="Scan barcode atau ketik SKU / nama material..." value="${esc(UI.posQ)}" oninput="App.onPosSearchInput(this.value)" onkeydown="App.onPosSearchKey(event)">
+            <span class="kbd-hint">F2</span>
           </div>
 
           <div class="chip-row">
-            <button type="button" class="chip ${UI.posKat === 'SEMUA' ? 'active' : ''}" onclick="App.setPosKat('SEMUA')">Semua (${(d.barang || []).length})</button>
+            <button type="button" class="chip ${UI.posKat === 'SEMUA' ? 'active' : ''}" onclick="App.setPosKat('SEMUA')">Semua ${(d.barang || []).length}</button>
             ${kategoris.map(k => `<button type="button" class="chip ${UI.posKat === k ? 'active' : ''}" onclick="App.setPosKat('${esc(k)}')">${esc(k)}</button>`).join('')}
           </div>
 
           <div class="product-grid" id="pos-product-grid">
-            ${products.length === 0 ? `<div class="card text-muted">Barang tidak ditemukan.</div>` : products.map(b => renderPosProductCard(b)).join('')}
+            ${products.length === 0 ? `<div class="card text-muted">Barang tidak ditemukan.</div>` : products.map(b => renderPosProductCard(b, bill)).join('')}
           </div>
         </div>
 
@@ -747,7 +914,7 @@
             `).join('')}
             <button type="button" class="bill-tab" onclick="App.addParallelBill()" title="Tambah Bill Paralel Baru">+</button>
             <div style="flex:1;"></div>
-            ${UI.mobileCartOpen ? `<button type="button" class="btn btn-sm" style="margin-bottom:4px;" onclick="App.toggleMobileCart(false)">Tutup ✕</button>` : ''}
+            <button type="button" class="btn btn-sm mobile-only" style="margin-bottom:4px;padding:0 10px;" onclick="App.toggleMobileCart(false)">Tutup ✕</button>
             <button type="button" class="btn btn-sm" style="border:none;color:var(--danger);margin-bottom:4px;" onclick="App.clearActiveBill()">Kosongkan</button>
           </div>
 
@@ -763,7 +930,7 @@
             ${bill.items.length === 0 ? `
               <div style="margin:auto;text-align:center;color:var(--text-muted);padding:32px 12px;">
                 <div style="font-weight:600;margin-bottom:4px;">Keranjang ${esc(bill.label)} Kosong</div>
-                <small>Klik kartu barang atau scan barcode untuk menambahkan item.</small>
+                <small>Ketuk + Tambah pada material atau scan barcode.</small>
               </div>
             ` : bill.items.map((it, idx) => {
               const sub = Math.max(0, Math.round(toNum(it.Qty) * toNum(it.HargaSatuan) - toNum(it.Diskon)));
@@ -787,7 +954,7 @@
                     </div>
                     <div style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-muted);">
                       <span>Diskon:</span>
-                      <input type="number" min="0" class="sum-input-inline tnum" style="width:86px;" value="${it.Diskon || 0}" onchange="App.setCartItemDiscount(${idx}, this.value)" aria-label="Diskon item">
+                      <input type="text" inputmode="numeric" data-rupiah="1" class="sum-input-inline tnum" style="width:92px;" value="${it.Diskon ? fmtRibuan(it.Diskon) : ''}" placeholder="0" onchange="App.setCartItemDiscount(${idx}, this.value)" aria-label="Diskon item">
                     </div>
                   </div>
                 </div>
@@ -796,21 +963,21 @@
           </div>
 
           <div class="cart-summary">
-            <div class="sum-row"><span>Subtotal (${bill.items.length} baris)</span><b class="tnum">${rp(totals.subtotal)}</b></div>
+            <div class="sum-row"><span>Subtotal (${bill.items.length} item)</span><b class="tnum">${rp(totals.subtotal)}</b></div>
             <div class="sum-row">
               <span>Diskon Nota (Rp)</span>
-              <input type="number" min="0" class="sum-input-inline tnum" value="${bill.diskonNota || 0}" onchange="App.updateBillMeta('diskonNota', this.value)" aria-label="Diskon transaksi">
+              <input type="text" inputmode="numeric" data-rupiah="1" class="sum-input-inline tnum" value="${bill.diskonNota ? fmtRibuan(bill.diskonNota) : ''}" placeholder="0" onchange="App.updateBillMeta('diskonNota', this.value)" aria-label="Diskon transaksi">
             </div>
             <div class="sum-row">
               <span>PPN (%)</span>
               <div style="display:flex;align-items:center;gap:6px;">
-                <input type="number" min="0" max="100" class="sum-input-inline tnum" style="width:60px;" value="${bill.ppnPersen || 0}" onchange="App.updateBillMeta('ppnPersen', this.value)" aria-label="Persen PPN">
+                <input type="number" min="0" max="100" class="sum-input-inline tnum" style="width:58px;" value="${bill.ppnPersen || 0}" onchange="App.updateBillMeta('ppnPersen', this.value)" aria-label="Persen PPN">
                 <span class="tnum" style="min-width:80px;text-align:right;">${rp(totals.ppn)}</span>
               </div>
             </div>
             <div class="sum-row">
               <span>Ongkir (Rp)</span>
-              <input type="number" min="0" class="sum-input-inline tnum" value="${bill.ongkir || 0}" onchange="App.updateBillMeta('ongkir', this.value)" aria-label="Ongkos kirim">
+              <input type="text" inputmode="numeric" data-rupiah="1" class="sum-input-inline tnum" value="${bill.ongkir ? fmtRibuan(bill.ongkir) : ''}" placeholder="0" onchange="App.updateBillMeta('ongkir', this.value)" aria-label="Ongkos kirim">
             </div>
             <div class="sum-total-row">
               <span class="sum-total-label">TOTAL</span>
@@ -823,97 +990,115 @@
         </aside>
       </div>
 
-      <!-- Sticky Floating Mobile Cart Bar (screen (02).png) -->
+      <!-- Sticky Floating Mobile Cart Bar (Persis Gambar 6) -->
       <div class="mobile-cart-bar" onclick="App.toggleMobileCart(true)">
-        <div>
-          <div style="font-size:12px;opacity:0.9;">${esc(bill.label)} • ${bill.items.length} Item</div>
-          <div class="fw-700 tnum" style="font-size:18px;">${rp(totals.total)}</div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="position:relative;width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,0.18);display:inline-flex;align-items:center;justify-content:center;">
+            <span style="width:20px;height:20px;display:inline-flex;">${ICONS.cart}</span>
+            ${bill.items.length > 0 ? `<span style="position:absolute;top:-5px;right:-5px;background:#EF4444;color:#fff;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:99px;">${bill.items.length}</span>` : ''}
+          </div>
+          <div>
+            <div style="font-size:11.5px;opacity:0.92;">Keranjang (${bill.items.length} Item)</div>
+            <div class="fw-700 tnum" style="font-size:17.5px;line-height:1.15;">${rp(totals.total)}</div>
+          </div>
         </div>
-        <button type="button" class="btn btn-sm" style="background:#fff;color:var(--primary);border:none;">
-          Keranjang &amp; Bayar &rarr;
+        <button type="button" class="btn btn-sm" style="background:#FFFFFF;color:var(--primary);border:none;border-radius:10px;min-height:38px;padding:0 14px;font-weight:700;" onclick="event.stopPropagation();${bill.items.length ? 'App.openCheckoutModal()' : 'App.toggleMobileCart(true)'}">
+          Bayar &rarr;
         </button>
       </div>
     `;
   }
 
-  function renderPosProductCard(b) {
+  function renderPosProductCard(b, activeBill) {
+    const bill = activeBill || getActiveBill();
     const st = toNum(b.Stok), mn = toNum(b.StokMin);
     const units = getUnitsForBarang(b);
     const chosen = UI.selectedUnitByBarang[b.ID] || units[0];
+    const inCartItem = (bill.items || []).find(it => it.BarangID === b.ID && it.Satuan === chosen.satuan);
+    const qtyInCart = inCartItem ? toNum(inCartItem.Qty) : 0;
+
     const stBadge = st <= 0
-      ? `<span class="badge badge-danger">Habis: 0</span>`
-      : (st <= mn ? `<span class="badge badge-warning">Sisa: ${num(st)}</span>` : `<span class="badge badge-success">Stok: ${num(st)}</span>`);
+      ? `<span class="badge badge-danger">Habis</span>`
+      : (st <= mn ? `<span class="badge badge-warning">${num(st)} ${esc(b.Satuan)}</span>` : `<span class="badge badge-neutral">${num(st)} ${esc(b.Satuan)}</span>`);
+
+    const controlHtml = qtyInCart > 0 ? `
+      <div class="pos-inline-stepper">
+        <button type="button" class="step-minus" onclick="App.stepBarangCard('${esc(b.ID)}', -1)" aria-label="Kurangi ${esc(b.Nama)}">−</button>
+        <span class="step-qty tnum">${num(qtyInCart)}</span>
+        <button type="button" class="step-plus" onclick="App.stepBarangCard('${esc(b.ID)}', 1)" aria-label="Tambah ${esc(b.Nama)}">+</button>
+      </div>
+    ` : `
+      <button type="button" class="btn btn-primary btn-sm" style="min-height:38px;border-radius:11px;padding:0 14px;" onclick="App.addBarangToCart('${esc(b.ID)}')">+ Tambah</button>
+    `;
 
     return `
-      <div class="prod-card ${st <= 0 ? 'out-of-stock' : ''}">
-        <div>
-          <div class="prod-top">
-            <span class="prod-sku">${esc(b.Kode)}</span>
-            ${stBadge}
+      <div class="prod-card ${qtyInCart > 0 ? 'in-cart' : ''} ${st <= 0 ? 'out-of-stock' : ''}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
+            <div class="m-thumb-box" onclick="App.addBarangToCart('${esc(b.ID)}')" style="cursor:pointer;">
+              ${b.Foto ? `<img src="${esc(b.Foto)}" alt="">` : ICONS.barang}
+            </div>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="prod-sku">${esc(b.Kode)}</span>
+                ${stBadge}
+              </div>
+              <div class="prod-title" onclick="App.addBarangToCart('${esc(b.ID)}')">${esc(b.Nama)}</div>
+              <div class="prod-price tnum" style="margin-top:3px;">${rp(chosen.harga)} <small>/ ${esc(chosen.satuan).toLowerCase()}</small></div>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
-            ${b.Foto ? `<img src="${esc(b.Foto)}" alt="" class="prod-thumb">` : ''}
-            <div class="prod-title" onclick="App.addBarangToCart('${esc(b.ID)}')">${esc(b.Nama)}</div>
-          </div>
+          ${controlHtml}
         </div>
-
-        <div>
-          <div class="unit-pills" style="margin-bottom:8px;">
+        ${units.length > 1 ? `
+          <div class="unit-pills" style="padding-top:6px;border-top:1px solid var(--border-subtle);">
             ${units.map((u, idx) => `
               <button type="button" class="unit-pill ${chosen.satuan === u.satuan ? 'active' : ''}" onclick="App.selectProdUnit('${esc(b.ID)}', ${idx})">${esc(u.satuan)}</button>
             `).join('')}
           </div>
-          <div class="prod-bottom">
-            <div class="prod-price tnum">${rp(chosen.harga)} <small>/${esc(chosen.satuan)}</small></div>
-            <button type="button" class="btn btn-primary btn-sm" onclick="App.addBarangToCart('${esc(b.ID)}')">+ Tambah</button>
-          </div>
-        </div>
+        ` : ''}
       </div>
     `;
   }
 
   // ========================================================================
-  // VIEW 4: RIWAYAT TRANSAKSI & LAPORAN (screen (08).png)
+  // VIEW 4: RIWAYAT TRANSAKSI (Tabel Desktop + Kartu Mobile Tanpa Geser)
   // ========================================================================
   function viewRiwayat() {
     const d = Store.data;
     const riwayatHari = toNum((d.pengaturan || {}).riwayat_hari);
     const q = UI.riwayatQ.toLowerCase().trim();
 
-    const list = (d.transaksi || []).slice().sort((a, b) => String(b.Tanggal).localeCompare(String(a.Tanggal))).filter(t => {
+    const list = (d.transaksi || []).slice().sort((a, b) => String(b.Tanggal || '').localeCompare(String(a.Tanggal || ''))).filter(t => {
       if (UI.riwayatStatus !== 'SEMUA' && t.Status !== UI.riwayatStatus) return false;
       if (UI.riwayatMetode && t.Metode !== UI.riwayatMetode) return false;
       const tgl = String(t.Tanggal || '').slice(0, 10);
       if (UI.riwayatTglDari && tgl < UI.riwayatTglDari) return false;
       if (UI.riwayatTglSampai && tgl > UI.riwayatTglSampai) return false;
-      if (q && !(String(t.No).toLowerCase().includes(q) || String(t.Pelanggan).toLowerCase().includes(q) || String(t.Kasir).toLowerCase().includes(q))) return false;
+      if (q && !(String(t.No || '').toLowerCase().includes(q) || String(t.Pelanggan || '').toLowerCase().includes(q) || String(t.Kasir || '').toLowerCase().includes(q))) return false;
       return true;
     });
 
     const aktifList = list.filter(t => t.Status !== 'Batal');
     const omsetFilter = aktifList.reduce((a, t) => a + toNum(t.Total), 0);
 
+    // Peta ringkasan item per nota untuk tampilan mobile seperti Gambar 7
+    const itemSummaryByNo = {};
+    (d.detailTransaksi || []).forEach(dt => {
+      const k = String(dt.No || '');
+      if (!itemSummaryByNo[k]) itemSummaryByNo[k] = [];
+      itemSummaryByNo[k].push(dt.Nama);
+    });
+
     return `
       <div class="page-header">
         <div>
-          <h1>Riwayat Transaksi &amp; Laporan Penjualan</h1>
-          <p>Arsip penjualan langsung, faktur tempo proyek, cetak ulang struk, dan ekspor laporan.</p>
+          <h1>Riwayat Transaksi &amp; Laporan</h1>
+          <p>Arsip penjualan, nota tempo proyek, cetak ulang struk, dan ekspor laporan.</p>
         </div>
         <div class="header-actions">
           ${riwayatHari > 0 ? `<button type="button" class="btn" onclick="App.loadAllHistory()">⏳ Muat Lebih Lama</button>` : ''}
           <button type="button" class="btn" onclick="App.exportRiwayatCsv()">⬇ Ekspor CSV</button>
-          <button type="button" class="btn btn-primary" onclick="App.navigateTo('kasir')">+ Transaksi Baru</button>
         </div>
-      </div>
-
-      <div class="chip-row" style="margin-bottom:12px;">
-        ${[
-          { k: 'SEMUA', l: 'Semua (' + (d.transaksi || []).length + ')' },
-          { k: 'Selesai', l: 'Selesai / Lunas' },
-          { k: 'Piutang', l: 'Piutang / Tempo' },
-          { k: 'Menunggu Persetujuan', l: 'Menunggu Acc' },
-          { k: 'Batal', l: 'Void / Batal' }
-        ].map(c => `<button type="button" class="chip ${UI.riwayatStatus === c.k ? 'active' : ''}" onclick="App.setFilter('riwayatStatus', '${c.k}')">${c.l}</button>`).join('')}
       </div>
 
       <div class="filter-bar">
@@ -921,19 +1106,30 @@
           ${ICONS.search}
           <input class="input" type="search" placeholder="Cari No. Transaksi, Pelanggan, atau Kasir..." value="${esc(UI.riwayatQ)}" oninput="App.setFilter('riwayatQ', this.value)">
         </div>
-        <input class="input" type="date" style="width:auto;" value="${esc(UI.riwayatTglDari)}" onchange="App.setFilter('riwayatTglDari', this.value)" title="Dari Tanggal">
-        <input class="input" type="date" style="width:auto;" value="${esc(UI.riwayatTglSampai)}" onchange="App.setFilter('riwayatTglSampai', this.value)" title="Sampai Tanggal">
-        <select class="input" style="width:auto;" onchange="App.setFilter('riwayatMetode', this.value)">
-          <option value="">Semua Metode</option>
+        <input class="input" type="date" style="width:auto;flex:1 1 135px;" value="${esc(UI.riwayatTglDari)}" onchange="App.setFilter('riwayatTglDari', this.value)" title="Dari Tanggal">
+        <input class="input" type="date" style="width:auto;flex:1 1 135px;" value="${esc(UI.riwayatTglSampai)}" onchange="App.setFilter('riwayatTglSampai', this.value)" title="Sampai Tanggal">
+        <select class="input" style="width:auto;flex:1 1 150px;" onchange="App.setFilter('riwayatMetode', this.value)">
+          <option value="">Semua Pembayaran</option>
           ${['Tunai', 'Transfer', 'QRIS', 'Kombinasi', 'Piutang'].map(m => `<option value="${m}" ${UI.riwayatMetode === m ? 'selected' : ''}>${m}</option>`).join('')}
         </select>
       </div>
 
-      <div class="table-card">
+      <div class="chip-row" style="margin-bottom:12px;">
+        ${[
+          { k: 'SEMUA', l: 'Semua (' + (d.transaksi || []).length + ')' },
+          { k: 'Selesai', l: 'Selesai' },
+          { k: 'Piutang', l: 'Piutang / Tempo' },
+          { k: 'Menunggu Persetujuan', l: 'Menunggu Acc' },
+          { k: 'Batal', l: 'Void / Batal' }
+        ].map(c => `<button type="button" class="chip ${UI.riwayatStatus === c.k ? 'active' : ''}" onclick="App.setFilter('riwayatStatus', '${c.k}')">${c.l}</button>`).join('')}
+      </div>
+
+      <!-- TABEL DESKTOP -->
+      <div class="table-card desktop-only">
         <div class="table-wrap">
           <table class="data-table">
             <thead>
-              <tr><th>No. Transaksi (Klik)</th><th>Tanggal &amp; Waktu</th><th>Pelanggan</th><th class="text-right">Total</th><th>Metode</th><th>Kasir / Shift</th><th>Status</th><th class="text-right">Aksi</th></tr>
+              <tr><th>No. Transaksi</th><th>Tanggal &amp; Waktu</th><th>Pelanggan</th><th class="text-right">Total</th><th>Metode</th><th>Kasir</th><th>Status</th><th class="text-right">Aksi</th></tr>
             </thead>
             <tbody>
               ${list.length === 0 ? `<tr><td colspan="8" class="text-center text-muted">Tidak ada transaksi pada filter ini.</td></tr>` : list.map(t => `
@@ -946,12 +1142,12 @@
                   </td>
                   <td class="text-right fw-700 tnum">${rp(t.Total)}</td>
                   <td><span class="badge badge-neutral">${esc(t.Metode)}</span></td>
-                  <td>${esc(t.Kasir)} <small class="text-muted">(${esc(t.Shift || 'Pagi')})</small></td>
+                  <td>${esc(t.Kasir)}</td>
                   <td>${renderTxStatusBadge(t.Status)}</td>
                   <td class="text-right">
-                    <div style="display:inline-flex;gap:4px;">
-                      <button type="button" class="btn btn-sm" onclick="App.openReceiptModal('${esc(t.No)}')">👁 Nota</button>
-                      ${t.Status !== 'Batal' ? `<button type="button" class="btn btn-danger btn-sm" onclick="App.voidTransaksi('${esc(t.No)}')" title="${isAdmin() ? 'Batalkan Transaksi' : 'Ajukan Pembatalan ke Admin'}">Void</button>` : ''}
+                    <div class="action-row-inline">
+                      <button type="button" class="btn btn-sm" onclick="App.openReceiptModal('${esc(t.No)}')">Nota</button>
+                      ${t.Status !== 'Batal' ? `<button type="button" class="act-icon-btn danger" title="Batalkan / Void" onclick="App.voidTransaksi('${esc(t.No)}')">${ICONS.trash}</button>` : ''}
                     </div>
                   </td>
                 </tr>
@@ -964,24 +1160,53 @@
           <span class="tnum">Total Terhitung (Non-Void): <b class="text-primary-blue">${rp(omsetFilter)}</b></span>
         </div>
       </div>
+
+      <!-- KARTU MOBILE TANPA GESER (Persis Gambar 7!) -->
+      <div class="mobile-only">
+        ${list.length === 0 ? `<div class="card text-center text-muted">Tidak ada transaksi.</div>` : list.map(t => {
+          const itemsTxt = (itemSummaryByNo[String(t.No)] || []).slice(0, 2).join(', ');
+          return `
+            <div class="m-card" onclick="App.openReceiptModal('${esc(t.No)}')" style="cursor:pointer;">
+              <div class="m-card-row">
+                <span class="tx-link">#${esc(t.No)}</span>
+                ${renderTxStatusBadge(t.Status)}
+              </div>
+              <div class="m-card-row">
+                <b style="font-size:15px;">${esc(t.Pelanggan)}</b>
+                <b class="tnum" style="font-size:15.5px;">${rp(t.Total)}</b>
+              </div>
+              <div class="m-card-row" style="align-items:flex-end;">
+                <div class="text-muted" style="font-size:12px;min-width:0;">
+                  <div>${fmtDateTime(t.Tanggal)} • ${esc(t.Kasir)} • ${esc(t.Metode)}</div>
+                  ${itemsTxt ? `<div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(itemsTxt)}</div>` : ''}
+                </div>
+                ${t.Status !== 'Batal' ? `<button type="button" class="act-icon-btn danger" title="Void" onclick="event.stopPropagation();App.voidTransaksi('${esc(t.No)}')">${ICONS.trash}</button>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
     `;
   }
 
   // ========================================================================
-  // VIEW 5: PELANGGAN & CRM KONTAK WA (gas-notifikasi-wa-crm)
+  // VIEW 5: PELANGGAN & CRM (Bebas Error Numerik + Hapus Pelanggan + Kartu Mobile)
   // ========================================================================
   function viewPelanggan() {
     const d = Store.data;
+    const pelangganList = d.pelanggan || [];
+    const crmList = d.crmKontak || [];
+
     return `
       <div class="page-header">
         <div>
           <h1>Pelanggan &amp; CRM WhatsApp</h1>
-          <p>Kelola buku kontak pembeli, kontraktor proyek, serta kirim broadcast / pengingat WhatsApp.</p>
+          <p>Kelola buku kontak pembeli, kontraktor proyek, serta kirim broadcast WhatsApp.</p>
         </div>
         <div class="header-actions">
           ${isAdmin() && UI.pelangganTab === 'crm' ? `
             <button type="button" class="btn" onclick="App.syncCrm()">🔄 Sinkronkan CRM</button>
-            <button type="button" class="btn btn-primary" onclick="App.openBlastWaModal()">📣 Kirim Broadcast WA</button>
+            <button type="button" class="btn btn-primary" onclick="App.openBlastWaModal()">📣 Broadcast WA</button>
           ` : `
             <button type="button" class="btn btn-primary" onclick="App.openPelangganModal()">+ Tambah Pelanggan</button>
           `}
@@ -990,26 +1215,26 @@
 
       ${isAdmin() ? `
         <div class="tab-bar">
-          <button type="button" class="tab-btn ${UI.pelangganTab === 'master' ? 'active' : ''}" onclick="App.setSubTab('pelangganTab', 'master')">Daftar Pelanggan (${(d.pelanggan || []).length})</button>
-          <button type="button" class="tab-btn ${UI.pelangganTab === 'crm' ? 'active' : ''}" onclick="App.setSubTab('pelangganTab', 'crm')">CRM Kontak &amp; Opt-Out WA (${(d.crmKontak || []).length})</button>
+          <button type="button" class="tab-btn ${UI.pelangganTab === 'master' ? 'active' : ''}" onclick="App.setSubTab('pelangganTab', 'master')">Daftar Pelanggan (${pelangganList.length})</button>
+          <button type="button" class="tab-btn ${UI.pelangganTab === 'crm' ? 'active' : ''}" onclick="App.setSubTab('pelangganTab', 'crm')">CRM Kontak &amp; Opt-Out WA (${crmList.length})</button>
         </div>
       ` : ''}
 
       ${UI.pelangganTab === 'crm' && isAdmin() ? `
-        <div class="table-card">
+        <div class="table-card desktop-only">
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Nama Kontak</th><th>No. WhatsApp</th><th>Segmen / Sumber</th><th>Opt-Out Broadcast</th><th>Catatan</th><th class="text-right">Aksi</th></tr></thead>
+              <thead><tr><th>Nama Kontak</th><th>No. WhatsApp</th><th>Segmen / Sumber</th><th>Status Broadcast</th><th>Catatan</th><th class="text-right">Aksi</th></tr></thead>
               <tbody>
-                ${(d.crmKontak || []).length === 0 ? `<tr><td colspan="6" class="text-center text-muted">Klik "Sinkronkan CRM" untuk menarik data Pelanggan &amp; Supplier.</td></tr>` : (d.crmKontak || []).map(c => `
+                ${crmList.length === 0 ? `<tr><td colspan="6" class="text-center text-muted">Klik "Sinkronkan CRM" untuk menarik data Pelanggan &amp; Supplier.</td></tr>` : crmList.map(c => `
                   <tr>
                     <td class="fw-700">${esc(c.Nama)}</td>
                     <td class="tnum">${esc(c.NoWA || '-')}</td>
                     <td><span class="badge badge-info">${esc(c.Segmen)}</span> <small class="text-muted">(${esc(c.Sumber)})</small></td>
-                    <td><span class="badge ${c.OptOut === 'YA' ? 'badge-danger' : 'badge-success'}">${c.OptOut === 'YA' ? 'Opt-Out (Berhenti)' : 'Aktif Menerima'}</span></td>
+                    <td><span class="badge ${c.OptOut === 'YA' ? 'badge-danger' : 'badge-success'}">${c.OptOut === 'YA' ? 'Opt-Out' : 'Aktif'}</span></td>
                     <td>${esc(c.Catatan || '-')}</td>
                     <td class="text-right">
-                      <button type="button" class="btn btn-sm" onclick="App.toggleCrmOptOut('${esc(c.KontakID)}')">${c.OptOut === 'YA' ? 'Aktifkan' : 'Set Opt-Out'}</button>
+                      <button type="button" class="btn btn-sm" onclick="App.toggleCrmOptOut('${esc(c.KontakID)}')">${c.OptOut === 'YA' ? 'Aktifkan' : 'Opt-Out'}</button>
                     </td>
                   </tr>
                 `).join('')}
@@ -1017,34 +1242,73 @@
             </table>
           </div>
         </div>
+        <div class="mobile-only">
+          ${crmList.length === 0 ? `<div class="card text-center text-muted">Klik "Sinkronkan CRM" di atas.</div>` : crmList.map(c => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(c.Nama)}</b><span class="badge ${c.OptOut === 'YA' ? 'badge-danger' : 'badge-success'}">${c.OptOut === 'YA' ? 'Opt-Out' : 'Aktif'}</span></div>
+              <div class="m-card-row"><span class="text-muted tnum">${esc(c.NoWA || '-')} • ${esc(c.Segmen)}</span><button type="button" class="btn btn-sm" onclick="App.toggleCrmOptOut('${esc(c.KontakID)}')">${c.OptOut === 'YA' ? 'Aktifkan' : 'Opt-Out'}</button></div>
+            </div>
+          `).join('')}
+        </div>
       ` : `
-        <div class="table-card">
+        <div class="table-card desktop-only">
           <div class="table-wrap">
             <table class="data-table">
               <thead><tr><th>Nama Pelanggan</th><th>Tipe</th><th>WhatsApp</th><th>Alamat</th><th>Catatan</th><th class="text-right">Aksi</th></tr></thead>
               <tbody>
-                ${(d.pelanggan || []).length === 0 ? `<tr><td colspan="6" class="text-center text-muted">Belum ada pelanggan terdaftar.</td></tr>` : (d.pelanggan || []).map(p => `
-                  <tr>
-                    <td class="fw-700">${esc(p.Nama)}</td>
-                    <td><span class="badge badge-info">${esc(p.Tipe || 'Eceran')}</span></td>
-                    <td class="tnum">${p.WhatsApp ? `<a href="https://wa.me/${esc(p.WhatsApp.replace(/^0/, '62'))}" target="_blank" rel="noopener">${esc(p.WhatsApp)} ↗</a>` : '-'}</td>
-                    <td>${esc(p.Alamat || '-')}</td>
-                    <td>${esc(p.Catatan || '-')}</td>
-                    <td class="text-right">
-                      <button type="button" class="btn btn-sm" onclick="App.openPelangganModal('${esc(p.ID)}')">✎ Ubah</button>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${pelangganList.length === 0 ? `<tr><td colspan="6" class="text-center text-muted">Belum ada pelanggan terdaftar.</td></tr>` : pelangganList.map(p => {
+                  const waStr = String(p.WhatsApp === null || p.WhatsApp === undefined ? '' : p.WhatsApp).trim();
+                  const waHref = cleanWaLink(waStr);
+                  return `
+                    <tr>
+                      <td class="fw-700">${esc(p.Nama)}</td>
+                      <td><span class="badge badge-info">${esc(p.Tipe || 'Eceran')}</span></td>
+                      <td class="tnum">${waHref ? `<a href="https://wa.me/${esc(waHref)}" target="_blank" rel="noopener">${esc(waStr)} ↗</a>` : '-'}</td>
+                      <td>${esc(p.Alamat || '-')}</td>
+                      <td>${esc(p.Catatan || '-')}</td>
+                      <td class="text-right">
+                        <div class="action-row-inline">
+                          <button type="button" class="act-icon-btn" title="Ubah Pelanggan" onclick="App.openPelangganModal('${esc(p.ID)}')">${ICONS.edit}</button>
+                          ${isAdmin() ? `<button type="button" class="act-icon-btn danger" title="Hapus Pelanggan" onclick="App.hapusPelanggan('${esc(p.ID)}')">${ICONS.trash}</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
+        </div>
+        <div class="mobile-only">
+          ${pelangganList.length === 0 ? `<div class="card text-center text-muted">Belum ada pelanggan terdaftar.</div>` : pelangganList.map(p => {
+            const waStr = String(p.WhatsApp === null || p.WhatsApp === undefined ? '' : p.WhatsApp).trim();
+            const waHref = cleanWaLink(waStr);
+            return `
+              <div class="m-card">
+                <div class="m-card-row">
+                  <div>
+                    <b style="font-size:15px;">${esc(p.Nama)}</b>
+                    <div class="text-muted" style="font-size:12px;">${esc(p.Alamat || 'Alamat belum diisi')}</div>
+                  </div>
+                  <span class="badge badge-info">${esc(p.Tipe || 'Eceran')}</span>
+                </div>
+                <div class="m-card-row" style="padding-top:6px;border-top:1px solid var(--border-subtle);">
+                  <span class="tnum" style="font-size:13px;">${waHref ? `<a href="https://wa.me/${esc(waHref)}" target="_blank" rel="noopener">WA: ${esc(waStr)} ↗</a>` : '<span class="text-muted">Tanpa WA</span>'}</span>
+                  <div class="action-row-inline">
+                    <button type="button" class="act-icon-btn" title="Ubah" onclick="App.openPelangganModal('${esc(p.ID)}')">${ICONS.edit}</button>
+                    ${isAdmin() ? `<button type="button" class="act-icon-btn danger" title="Hapus" onclick="App.hapusPelanggan('${esc(p.ID)}')">${ICONS.trash}</button>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
         </div>
       `}
     `;
   }
 
   // ========================================================================
-  // VIEW 6: MANAJEMEN STOK & SUPPLIER (screen (09).png)
+  // VIEW 6: STOK & SUPPLIER (Desktop Table + Mobile Cards)
   // ========================================================================
   function viewStok() {
     const d = Store.data;
@@ -1055,25 +1319,25 @@
       <div class="page-header">
         <div>
           <h1>Manajemen Stok &amp; Supplier</h1>
-          <p>Catat barang masuk dari supplier, stok keluar/rusak, stok opname fisik, serta hutang &amp; konsinyasi.</p>
+          <p>Catat barang masuk, stok keluar/rusak, opname fisik, serta hutang &amp; konsinyasi supplier.</p>
         </div>
         <div class="header-actions">
-          <button type="button" class="btn btn-primary" onclick="App.openStokMasukModal()">+ Catat Stok Masuk</button>
-          <button type="button" class="btn" onclick="App.openStokKeluarModal()">− Catat Stok Keluar</button>
-          <button type="button" class="btn" onclick="App.openOpnameModal()">📋 Input Opname</button>
+          <button type="button" class="btn btn-primary" onclick="App.openStokMasukModal()">+ Stok Masuk</button>
+          <button type="button" class="btn" onclick="App.openStokKeluarModal()">− Stok Keluar</button>
+          <button type="button" class="btn" onclick="App.openOpnameModal()">📋 Opname</button>
         </div>
       </div>
 
       <div class="tab-bar">
         <button type="button" class="tab-btn ${UI.stokTab === 'masuk' ? 'active' : ''}" onclick="App.setSubTab('stokTab', 'masuk')">Stok Masuk (${(d.stokMasuk || []).length})</button>
         <button type="button" class="tab-btn ${UI.stokTab === 'keluar' ? 'active' : ''}" onclick="App.setSubTab('stokTab', 'keluar')">Stok Keluar (${(d.stokKeluar || []).length})</button>
-        <button type="button" class="tab-btn ${UI.stokTab === 'opname' ? 'active' : ''}" onclick="App.setSubTab('stokTab', 'opname')">Stok Opname ${opPending.length ? '(' + opPending.length + ' Menunggu)' : ''}</button>
+        <button type="button" class="tab-btn ${UI.stokTab === 'opname' ? 'active' : ''}" onclick="App.setSubTab('stokTab', 'opname')">Opname ${opPending.length ? '(' + opPending.length + ')' : ''}</button>
         ${isAdmin() ? `<button type="button" class="tab-btn ${UI.stokTab === 'supplier' ? 'active' : ''}" onclick="App.setSubTab('stokTab', 'supplier')">Supplier &amp; Hutang (${rp(totalHutang)})</button>` : ''}
       </div>
 
       ${UI.stokTab === 'masuk' ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
-          <thead><tr><th>Tanggal</th><th>Barang &amp; Satuan</th><th class="text-right">Qty Masuk</th><th class="text-right">Harga Beli</th><th>Supplier</th><th>Status Hutang</th><th>Pencatat</th></tr></thead>
+        <div class="table-card desktop-only"><div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Tanggal</th><th>Barang &amp; Satuan</th><th class="text-right">Qty Masuk</th><th class="text-right">Harga Beli</th><th>Supplier</th><th>Status</th><th>Pencatat</th></tr></thead>
           <tbody>
             ${(d.stokMasuk || []).slice().reverse().map(sm => `
               <tr>
@@ -1082,16 +1346,24 @@
                 <td class="text-right text-success fw-700 tnum">+${num(sm.Qty)} ${esc(sm.Satuan)}</td>
                 <td class="text-right tnum">${rp(sm.HargaBeli)}</td>
                 <td>${esc(sm.Supplier || '-')}</td>
-                <td>${sm.HutangID ? `<span class="badge badge-warning">Tertaut ${esc(sm.HutangID)}</span>` : '<span class="badge badge-success">Lunas</span>'}</td>
+                <td>${sm.HutangID ? `<span class="badge badge-warning">Hutang</span>` : '<span class="badge badge-success">Lunas</span>'}</td>
                 <td>${esc(sm.Pencatat)}</td>
               </tr>
             `).join('') || '<tr><td colspan="7" class="text-center text-muted">Belum ada catatan stok masuk.</td></tr>'}
           </tbody>
         </table></div></div>
+        <div class="mobile-only">
+          ${(d.stokMasuk || []).slice().reverse().map(sm => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(sm.Barang)}</b><span class="text-success fw-700 tnum">+${num(sm.Qty)} ${esc(sm.Satuan)}</span></div>
+              <div class="m-card-row"><span class="text-muted" style="font-size:12px;">${fmtDateTime(sm.Tanggal)} • ${esc(sm.Supplier || '-')}</span><span class="tnum fw-600">${rp(sm.HargaBeli)}</span></div>
+            </div>
+          `).join('') || '<div class="card text-center text-muted">Belum ada stok masuk.</div>'}
+        </div>
       ` : ''}
 
       ${UI.stokTab === 'keluar' ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
+        <div class="table-card desktop-only"><div class="table-wrap"><table class="data-table">
           <thead><tr><th>Tanggal</th><th>Barang</th><th class="text-right">Qty Keluar</th><th>Alasan</th><th>Catatan</th><th>Pencatat</th></tr></thead>
           <tbody>
             ${(d.stokKeluar || []).slice().reverse().map(sk => `
@@ -1106,10 +1378,18 @@
             `).join('') || '<tr><td colspan="6" class="text-center text-muted">Belum ada catatan stok keluar.</td></tr>'}
           </tbody>
         </table></div></div>
+        <div class="mobile-only">
+          ${(d.stokKeluar || []).slice().reverse().map(sk => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(sk.Barang)}</b><span class="text-danger fw-700 tnum">-${num(sk.Qty)} ${esc(sk.Satuan)}</span></div>
+              <div class="m-card-row"><span class="text-muted" style="font-size:12px;">${fmtDateTime(sk.Tanggal)}</span><span class="badge badge-warning">${esc(sk.Alasan)}</span></div>
+            </div>
+          `).join('') || '<div class="card text-center text-muted">Belum ada stok keluar.</div>'}
+        </div>
       ` : ''}
 
       ${UI.stokTab === 'opname' ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
+        <div class="table-card desktop-only"><div class="table-wrap"><table class="data-table">
           <thead><tr><th>Tanggal / Batch</th><th>Barang</th><th class="text-right">Stok Sistem</th><th class="text-right">Stok Fisik</th><th class="text-right">Selisih</th><th>Status</th><th>Pengaju</th></tr></thead>
           <tbody>
             ${(d.stokOpname || []).slice().reverse().map(op => `
@@ -1125,29 +1405,31 @@
             `).join('') || '<tr><td colspan="7" class="text-center text-muted">Belum ada riwayat stok opname.</td></tr>'}
           </tbody>
         </table></div></div>
+        <div class="mobile-only">
+          ${(d.stokOpname || []).slice().reverse().map(op => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(op.Barang)}</b><span class="badge ${op.Status === 'Disetujui' ? 'badge-success' : 'badge-warning'}">${esc(op.Status)}</span></div>
+              <div class="m-card-row"><span class="text-muted tnum">Sistem: ${num(op.StokSistem)} &rarr; Fisik: <b>${num(op.StokFisik)}</b></span><b class="tnum ${toNum(op.Selisih) < 0 ? 'text-danger' : 'text-success'}">${toNum(op.Selisih) > 0 ? '+' : ''}${num(op.Selisih)}</b></div>
+            </div>
+          `).join('') || '<div class="card text-center text-muted">Belum ada riwayat opname.</div>'}
+        </div>
       ` : ''}
 
       ${UI.stokTab === 'supplier' && isAdmin() ? `
         <div class="grid-2col">
           <div class="card">
-            <div class="card-head">
-              <h3>Hutang &amp; Konsinyasi Supplier</h3>
-            </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Supplier &amp; Ref</th><th class="text-right">Total</th><th class="text-right">Sisa</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-                <tbody>
-                  ${(d.hutangSupplier || []).map(h => `
-                    <tr>
-                      <td><div class="fw-700">${esc(h.Supplier)}</div><small class="text-muted">${esc(h.Referensi)} • Tempo ${fmtDate(h.JatuhTempo)}</small></td>
-                      <td class="text-right tnum">${rp(h.Total)}</td>
-                      <td class="text-right fw-700 tnum text-danger">${rp(h.Sisa)}</td>
-                      <td><span class="badge ${h.Status === 'Lunas' ? 'badge-success' : 'badge-warning'}">${esc(h.Status)}</span></td>
-                      <td class="text-right">${toNum(h.Sisa) > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.openBayarHutangModal('${esc(h.ID)}')">Cicil / Bayar</button>` : '✓'}</td>
-                    </tr>
-                  `).join('') || '<tr><td colspan="5" class="text-center text-muted">Tidak ada hutang supplier.</td></tr>'}
-                </tbody>
-              </table>
+            <div class="card-head"><h3>Hutang &amp; Konsinyasi Supplier</h3></div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${(d.hutangSupplier || []).map(h => `
+                <div style="padding:12px;border:1px solid var(--border-subtle);border-radius:12px;">
+                  <div class="m-card-row"><b>${esc(h.Supplier)}</b><span class="badge ${h.Status === 'Lunas' ? 'badge-success' : 'badge-warning'}">${esc(h.Status)}</span></div>
+                  <div class="m-card-row" style="margin-top:6px;">
+                    <span class="text-muted" style="font-size:12px;">Total ${rp(h.Total)} • Tempo ${fmtDate(h.JatuhTempo)}</span>
+                    <b class="text-danger tnum">Sisa ${rp(h.Sisa)}</b>
+                  </div>
+                  ${toNum(h.Sisa) > 0 ? `<div style="margin-top:8px;text-align:right;"><button type="button" class="btn btn-primary btn-sm" onclick="App.openBayarHutangModal('${esc(h.ID)}')">Cicil / Bayar</button></div>` : ''}
+                </div>
+              `).join('') || '<p class="text-muted">Tidak ada hutang supplier.</p>'}
             </div>
           </div>
 
@@ -1156,19 +1438,13 @@
               <h3>Master Supplier</h3>
               <button type="button" class="btn btn-sm btn-primary" onclick="App.openSupplierModal()">+ Supplier</button>
             </div>
-            <div class="table-wrap">
-              <table class="data-table">
-                <thead><tr><th>Nama Supplier</th><th>Telepon</th><th>Alamat</th></tr></thead>
-                <tbody>
-                  ${(d.supplier || []).map(s => `
-                    <tr>
-                      <td class="fw-700">${esc(s.Nama)}</td>
-                      <td class="tnum">${esc(s.Telepon || '-')}</td>
-                      <td>${esc(s.Alamat || '-')}</td>
-                    </tr>
-                  `).join('') || '<tr><td colspan="3" class="text-center text-muted">Belum ada supplier.</td></tr>'}
-                </tbody>
-              </table>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${(d.supplier || []).map(s => `
+                <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;" class="m-card-row">
+                  <div><b>${esc(s.Nama)}</b><div class="text-muted" style="font-size:12px;">${esc(s.Telepon || '-')} • ${esc(s.Alamat || '-')}</div></div>
+                  <button type="button" class="act-icon-btn danger" title="Hapus Supplier" onclick="App.hapusSupplier('${esc(s.ID)}')">${ICONS.trash}</button>
+                </div>
+              `).join('') || '<p class="text-muted">Belum ada supplier.</p>'}
             </div>
           </div>
         </div>
@@ -1177,7 +1453,7 @@
   }
 
   // ========================================================================
-  // VIEW 7: PENGELUARAN OPERASIONAL (PRD 5.9)
+  // VIEW 7: PENGELUARAN (Desktop Table + Mobile Cards)
   // ========================================================================
   function viewPengeluaran() {
     const list = (Store.data.pengeluaran || []).slice().reverse();
@@ -1186,19 +1462,19 @@
     return `
       <div class="page-header">
         <div>
-          <h1>Pengeluaran Operasional Toko</h1>
-          <p>Catat biaya BBM pengiriman, bongkar muat, listrik, konsumsi, dan operasional harian.</p>
+          <h1>Pengeluaran Operasional</h1>
+          <p>Catat biaya BBM pengiriman, bongkar muat, listrik, konsumsi, dan perawatan.</p>
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-primary" onclick="App.openPengeluaranModal()">+ Catat Pengeluaran</button>
         </div>
       </div>
 
-      <div class="table-card">
-        <div style="padding:14px 18px;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;">
-          <span>Total Tercatat (${list.length} item)</span>
-          <b class="tnum text-danger">${rp(total)}</b>
-        </div>
+      <div class="card" style="margin-bottom:14px;padding:12px 16px;" >
+        <div class="m-card-row"><span>Total Pengeluaran Tercatat (${list.length} item)</span><b class="tnum text-danger" style="font-size:17px;">${rp(total)}</b></div>
+      </div>
+
+      <div class="table-card desktop-only">
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="text-right">Nominal</th><th>Pencatat</th></tr></thead>
@@ -1216,11 +1492,20 @@
           </table>
         </div>
       </div>
+
+      <div class="mobile-only">
+        ${list.map(e => `
+          <div class="m-card">
+            <div class="m-card-row"><b>${esc(e.Keterangan)}</b><b class="tnum text-danger">${rp(e.Jumlah)}</b></div>
+            <div class="m-card-row"><span class="text-muted" style="font-size:12px;">${fmtDateTime(e.Tanggal)} • ${esc(e.Pencatat)}</span><span class="badge badge-neutral">${esc(e.Kategori)}</span></div>
+          </div>
+        `).join('') || '<div class="card text-center text-muted">Belum ada catatan pengeluaran.</div>'}
+      </div>
     `;
   }
 
   // ========================================================================
-  // VIEW 8: PIUTANG, TITIPAN & TAGIHAN PROYEK (gas-tagihan-pembayaran)
+  // VIEW 8: PIUTANG, TITIPAN & TAGIHAN (Desktop Table + Mobile Cards)
   // ========================================================================
   function viewPiutang() {
     const d = Store.data;
@@ -1237,25 +1522,25 @@
     return `
       <div class="page-header">
         <div>
-          <h1>Piutang, Titipan &amp; Tagihan Proyek</h1>
+          <h1>Piutang, Titipan &amp; Tagihan</h1>
           <p>Kelola cicilan nota tempo kasir, pengambilan titipan material, serta tagihan proyek ber-kwitansi QR.</p>
         </div>
         <div class="header-actions">
           ${UI.piutangTab === 'piutang' ? `<button type="button" class="btn btn-primary" onclick="App.openPiutangManualModal()">+ Catat Piutang</button>` : ''}
           ${UI.piutangTab === 'titipan' ? `<button type="button" class="btn btn-primary" onclick="App.openTitipanModal()">+ Catat Titipan</button>` : ''}
-          ${UI.piutangTab === 'tagihan' && isAdmin() ? `<button type="button" class="btn btn-primary" onclick="App.openTerbitTagihanModal()">+ Terbitkan Tagihan Proyek</button>` : ''}
+          ${UI.piutangTab === 'tagihan' && isAdmin() ? `<button type="button" class="btn btn-primary" onclick="App.openTerbitTagihanModal()">+ Terbitkan Tagihan</button>` : ''}
         </div>
       </div>
 
       <div class="tab-bar">
-        <button type="button" class="tab-btn ${UI.piutangTab === 'piutang' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'piutang')">Piutang Nota Kasir (${(d.piutang || []).length})</button>
-        <button type="button" class="tab-btn ${UI.piutangTab === 'titipan' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'titipan')">Titipan Barang (${(d.titipan || []).length})</button>
-        <button type="button" class="tab-btn ${UI.piutangTab === 'tagihan' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'tagihan')">Tagihan &amp; Verifikasi Bukti ${pendingList.length ? '(' + pendingList.length + ' Antrean)' : ''}</button>
+        <button type="button" class="tab-btn ${UI.piutangTab === 'piutang' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'piutang')">Piutang Kasir (${(d.piutang || []).length})</button>
+        <button type="button" class="tab-btn ${UI.piutangTab === 'titipan' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'titipan')">Titipan (${(d.titipan || []).length})</button>
+        <button type="button" class="tab-btn ${UI.piutangTab === 'tagihan' ? 'active' : ''}" onclick="App.setSubTab('piutangTab', 'tagihan')">Tagihan Proyek ${pendingList.length ? '(' + pendingList.length + ')' : ''}</button>
       </div>
 
       ${UI.piutangTab === 'piutang' ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
-          <thead><tr><th>No. Nota</th><th>Pelanggan</th><th class="text-right">Total</th><th class="text-right">Sudah Dibayar</th><th class="text-right">Sisa Piutang</th><th>Jatuh Tempo</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
+        <div class="table-card desktop-only"><div class="table-wrap"><table class="data-table">
+          <thead><tr><th>No. Nota</th><th>Pelanggan</th><th class="text-right">Total</th><th class="text-right">Dibayar</th><th class="text-right">Sisa</th><th>Jatuh Tempo</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
           <tbody>
             ${(d.piutang || []).map(pt => {
               const overdue = pt.Status !== 'Lunas' && pt.JatuhTempo && String(pt.JatuhTempo).slice(0, 10) < today;
@@ -1266,7 +1551,7 @@
                   <td class="text-right tnum">${rp(pt.Jumlah)}</td>
                   <td class="text-right tnum text-success">${rp(pt.SudahDibayar)}</td>
                   <td class="text-right fw-700 tnum text-danger">${rp(pt.Sisa)}</td>
-                  <td>${fmtDate(pt.JatuhTempo)} ${overdue ? '<span class="badge badge-danger">Lewat Tempo</span>' : ''}</td>
+                  <td>${fmtDate(pt.JatuhTempo)} ${overdue ? '<span class="badge badge-danger">Lewat</span>' : ''}</td>
                   <td><span class="badge ${pt.Status === 'Lunas' ? 'badge-success' : 'badge-warning'}">${esc(pt.Status)}</span></td>
                   <td class="text-right">
                     ${toNum(pt.Sisa) > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.openBayarPiutangModal('${esc(pt.ID)}')">Bayar Cicilan</button>` : `<button type="button" class="btn btn-sm" onclick="App.cetakKwitansiPiutang('${esc(pt.ID)}')">🧾 Kwitansi QR</button>`}
@@ -1276,10 +1561,21 @@
             }).join('') || '<tr><td colspan="8" class="text-center text-muted">Belum ada piutang pelanggan.</td></tr>'}
           </tbody>
         </table></div></div>
+        <div class="mobile-only">
+          ${(d.piutang || []).map(pt => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(pt.Pelanggan)}</b><span class="badge ${pt.Status === 'Lunas' ? 'badge-success' : 'badge-warning'}">${esc(pt.Status)}</span></div>
+              <div class="m-card-row"><span class="text-muted" style="font-size:12px;">#${esc(pt.No)} • Tempo ${fmtDate(pt.JatuhTempo)}</span><b class="text-danger tnum">Sisa ${rp(pt.Sisa)}</b></div>
+              <div style="text-align:right;">
+                ${toNum(pt.Sisa) > 0 ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.openBayarPiutangModal('${esc(pt.ID)}')">Bayar Cicilan</button>` : `<button type="button" class="btn btn-sm" onclick="App.cetakKwitansiPiutang('${esc(pt.ID)}')">🧾 Kwitansi QR</button>`}
+              </div>
+            </div>
+          `).join('') || '<div class="card text-center text-muted">Belum ada piutang pelanggan.</div>'}
+        </div>
       ` : ''}
 
       ${UI.piutangTab === 'titipan' ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
+        <div class="table-card desktop-only"><div class="table-wrap"><table class="data-table">
           <thead><tr><th>Tanggal</th><th>Pelanggan</th><th>Barang Titipan</th><th class="text-right">Jumlah</th><th>Status</th><th>Catatan</th><th class="text-right">Aksi</th></tr></thead>
           <tbody>
             ${(d.titipan || []).map(tp => `
@@ -1290,28 +1586,31 @@
                 <td class="text-right fw-700 tnum">${num(tp.Jumlah)} ${esc(tp.Satuan)}</td>
                 <td><span class="badge ${tp.Status === 'Sudah Diambil' ? 'badge-success' : 'badge-warning'}">${esc(tp.Status)}</span></td>
                 <td>${esc(tp.Catatan || '-')}</td>
-                <td class="text-right">
-                  ${tp.Status !== 'Sudah Diambil' ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.ambilTitipan('${esc(tp.ID)}')">Serahkan / Ambil</button>` : '✓ Selesai'}
-                </td>
+                <td class="text-right">${tp.Status !== 'Sudah Diambil' ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.ambilTitipan('${esc(tp.ID)}')">Serahkan</button>` : '✓'}</td>
               </tr>
             `).join('') || '<tr><td colspan="7" class="text-center text-muted">Belum ada titipan barang.</td></tr>'}
           </tbody>
         </table></div></div>
+        <div class="mobile-only">
+          ${(d.titipan || []).map(tp => `
+            <div class="m-card">
+              <div class="m-card-row"><b>${esc(tp.Pelanggan)}</b><span class="badge ${tp.Status === 'Sudah Diambil' ? 'badge-success' : 'badge-warning'}">${esc(tp.Status)}</span></div>
+              <div class="m-card-row"><span>${esc(tp.Barang)} (<b>${num(tp.Jumlah)} ${esc(tp.Satuan)}</b>)</span>${tp.Status !== 'Sudah Diambil' ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.ambilTitipan('${esc(tp.ID)}')">Serahkan</button>` : ''}</div>
+            </div>
+          `).join('') || '<div class="card text-center text-muted">Belum ada titipan barang.</div>'}
+        </div>
       ` : ''}
 
       ${UI.piutangTab === 'tagihan' ? `
         ${isAdmin() && pendingList.length > 0 ? `
-          <div class="card" style="margin-bottom:16px;border-color:var(--primary);">
-            <div class="card-head"><h3>Antrean Verifikasi Bukti Transfer (1-Klik Semua-atau-Tidak)</h3></div>
+          <div class="card" style="margin-bottom:14px;border-color:var(--primary);">
+            <div class="card-head"><h3>Antrean Verifikasi Bukti Transfer (1-Klik)</h3></div>
             <div style="display:flex;flex-direction:column;gap:10px;">
               ${pendingList.map(g => `
-                <div style="padding:12px;border:1px solid var(--border-color);border-radius:var(--r-md);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-                  <div>
-                    <b>Grup Bukti ${esc(g.grup)}</b> (${g.items.length} tagihan sekaligus) — <b class="text-primary-blue tnum">${rp(g.total)}</b>
-                    <div class="text-muted" style="font-size:12px;">Metode: ${esc(g.metode)} • ${fmtDateTime(g.tgl)}</div>
-                  </div>
-                  <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn btn-success btn-sm" onclick="App.verifikasiGrupTagihan('${esc(g.grup)}', true)">✓ Verifikasi &amp; Terbit Kwitansi</button>
+                <div style="padding:12px;border:1px solid var(--border-color);border-radius:10px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                  <div><b>Grup ${esc(g.grup)}</b> (${g.items.length} tagihan) — <b class="text-primary-blue tnum">${rp(g.total)}</b></div>
+                  <div class="action-row-inline">
+                    <button type="button" class="btn btn-success btn-sm" onclick="App.verifikasiGrupTagihan('${esc(g.grup)}', true)">✓ Setujui</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="App.verifikasiGrupTagihan('${esc(g.grup)}', false)">✕ Tolak</button>
                   </div>
                 </div>
@@ -1320,30 +1619,21 @@
           </div>
         ` : ''}
 
-        <div class="table-card">
+        <div class="card" style="padding:0;overflow:hidden;">
           <div style="padding:12px 16px;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <span class="fw-600">Daftar Tagihan Pelanggan Proyek / Bulanan</span>
-            <button type="button" class="btn btn-sm btn-primary" onclick="App.openBayarMultiTagihanModal()">📤 Bayar 1 Bukti untuk Banyak Tagihan</button>
+            <span class="fw-600">Daftar Tagihan Pelanggan Proyek</span>
+            <button type="button" class="btn btn-sm btn-primary" onclick="App.openBayarMultiTagihanModal()">📤 Bayar 1 Bukti Banyak Tagihan</button>
           </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Kode / Periode</th><th>Pelanggan</th><th>Nama Tagihan</th><th class="text-right">Tagihan Bersih</th><th>Jatuh Tempo</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
-              <tbody>
-                ${(d.tagihan || []).filter(t => t.Status !== 'Dibatalkan').map(tg => `
-                  <tr>
-                    <td style="font-family:var(--font-mono);">${esc(tg.KodeTagihan)}</td>
-                    <td class="fw-700">${esc(tg.NamaPelanggan)}</td>
-                    <td>${esc(tg.NamaTagihan)} ${toNum(tg.Potongan) > 0 ? `<small class="text-success">(Diskon ${rp(tg.Potongan)})</small>` : ''}</td>
-                    <td class="text-right fw-700 tnum">${rp(tg.Jumlah)}</td>
-                    <td>${fmtDate(tg.JatuhTempo)}</td>
-                    <td><span class="badge ${tg.Status === 'Lunas' ? 'badge-success' : (tg.Status === 'Menunggu Verifikasi' ? 'badge-info' : 'badge-warning')}">${esc(tg.Status)}</span></td>
-                    <td class="text-right">
-                      ${tg.Status === 'Lunas' ? `<button type="button" class="btn btn-sm" onclick="App.cetakKwitansiTagihan('${esc(tg.TagihanID)}')">🧾 Kwitansi QR</button>` : (isAdmin() && tg.Status === 'Belum Bayar' ? `<button type="button" class="btn btn-danger btn-sm" onclick="App.batalTagihan('${esc(tg.TagihanID)}')">Batal</button>` : '')}
-                    </td>
-                  </tr>
-                `).join('') || '<tr><td colspan="7" class="text-center text-muted">Belum ada tagihan proyek yang diterbitkan.</td></tr>'}
-              </tbody>
-            </table>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:10px;">
+            ${(d.tagihan || []).filter(t => t.Status !== 'Dibatalkan').map(tg => `
+              <div class="m-card">
+                <div class="m-card-row"><b>${esc(tg.NamaPelanggan)}</b><span class="badge ${tg.Status === 'Lunas' ? 'badge-success' : 'badge-warning'}">${esc(tg.Status)}</span></div>
+                <div class="m-card-row"><span class="text-muted" style="font-size:12.5px;">${esc(tg.NamaTagihan)} • Tempo ${fmtDate(tg.JatuhTempo)}</span><b class="tnum">${rp(tg.Jumlah)}</b></div>
+                <div style="display:flex;justify-content:flex-end;gap:6px;">
+                  ${tg.Status === 'Lunas' ? `<button type="button" class="btn btn-sm" onclick="App.cetakKwitansiTagihan('${esc(tg.TagihanID)}')">🧾 Kwitansi QR</button>` : (isAdmin() && tg.Status === 'Belum Bayar' ? `<button type="button" class="act-icon-btn danger" title="Batalkan Tagihan" onclick="App.batalTagihan('${esc(tg.TagihanID)}')">${ICONS.trash}</button>` : '')}
+                </div>
+              </div>
+            `).join('') || '<p class="text-center text-muted">Belum ada tagihan proyek.</p>'}
           </div>
         </div>
       ` : ''}
@@ -1351,7 +1641,7 @@
   }
 
   // ========================================================================
-  // VIEW 9: MANAJEMEN KENDARAAN, PAJAK & SERVIS (screen (04).png)
+  // VIEW 9: KENDARAAN (Tombol Hapus Kendaraan + Kartu Simpel Gambar 8!)
   // ========================================================================
   function viewKendaraan() {
     const d = Store.data;
@@ -1363,33 +1653,33 @@
 
     const q = UI.kendaraanQ.toLowerCase().trim();
     const filteredKnd = list.filter(k => {
-      if (q && !(String(k.Nama).toLowerCase().includes(q) || String(k.NoPolisi).toLowerCase().includes(q) || String(k.Pengemudi).toLowerCase().includes(q))) return false;
+      if (UI.kendaraanFilter !== 'SEMUA' && k.Jenis !== UI.kendaraanFilter) return false;
+      if (q && !(String(k.Nama || '').toLowerCase().includes(q) || String(k.NoPolisi || '').toLowerCase().includes(q) || String(k.Pengemudi || '').toLowerCase().includes(q))) return false;
       return true;
     });
 
     return `
       <div class="page-header">
         <div>
-          <h1>Manajemen Kendaraan &amp; Pengingat Operasional</h1>
-          <p>Pantau kelaikan armada pengiriman material, jadwal pajak STNK, servis berkala, dan ganti oli.</p>
+          <h1>Manajemen Kendaraan &amp; Pengingat</h1>
+          <p>Pantau armada pengiriman, jadwal pajak STNK, servis berkala, dan ganti oli.</p>
         </div>
         ${isAdmin() ? `
           <div class="header-actions">
-            <button type="button" class="btn" onclick="App.openServisModal()">🔧 Catat Servis / Oli</button>
-            <button type="button" class="btn" onclick="App.openPengingatModal()">🔔 + Pengingat Pajak/Servis</button>
+            <button type="button" class="btn" onclick="App.openServisModal()">🔧 Catat Servis</button>
+            <button type="button" class="btn" onclick="App.openPengingatModal()">🔔 + Pengingat</button>
             <button type="button" class="btn btn-primary" onclick="App.openKendaraanModal()">+ Tambah Kendaraan</button>
           </div>
         ` : ''}
       </div>
 
       <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Total Armada Aktif</span></div><div class="kpi-value tnum">${list.length} Unit</div><div class="kpi-sub"><span>Siap kirim material</span></div></div>
-        <div class="kpi-card ${due.length ? 'alert-border' : ''}"><div class="kpi-top"><span class="kpi-label">Perlu Tindakan Segera</span></div><div class="kpi-value tnum text-danger">${due.length} Jadwal</div><div class="kpi-sub"><span>Pajak STNK &amp; Servis</span></div></div>
-        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Riwayat Servis</span></div><div class="kpi-value tnum text-success">${(d.catatanServis || []).length} Catatan</div><div class="kpi-sub"><span>Buku servis digital</span></div></div>
-        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Estimasi Anggaran</span></div><div class="kpi-value tnum">${rp(estimasiBulan)}</div><div class="kpi-sub"><span>Jadwal aktif terdaftar</span></div></div>
+        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Total Armada</span></div><div class="kpi-value tnum">${list.length} Unit</div></div>
+        <div class="kpi-card ${due.length ? 'alert-border' : ''}"><div class="kpi-top"><span class="kpi-label">Perlu Tindakan</span></div><div class="kpi-value tnum text-danger">${due.length} Jadwal</div></div>
+        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Riwayat Servis</span></div><div class="kpi-value tnum text-success">${(d.catatanServis || []).length} Catatan</div></div>
+        <div class="kpi-card"><div class="kpi-top"><span class="kpi-label">Estimasi Biaya</span></div><div class="kpi-value tnum">${rp(estimasiBulan)}</div></div>
       </div>
 
-      <!-- Filter Jenis berada di baris sendiri agar tidak menutupi pencarian di ponsel (PRD 5.10) -->
       <div class="chip-row" style="margin-bottom:10px;">
         ${['SEMUA', 'Truk Engkel', 'Pick Up', 'Motor Kurir'].map(f => `
           <button type="button" class="chip ${UI.kendaraanFilter === f ? 'active' : ''}" onclick="App.setFilter('kendaraanFilter', '${f}')">${f === 'SEMUA' ? 'Semua Armada (' + list.length + ')' : f}</button>
@@ -1405,58 +1695,87 @@
 
       <div class="grid-2col">
         <div style="display:grid;gap:12px;align-content:start;">
-          ${filteredKnd.filter(k => UI.kendaraanFilter === 'SEMUA' || k.Jenis === UI.kendaraanFilter).map(k => {
+          ${filteredKnd.map(k => {
             const jadwalKnd = (d.jadwalPengingat || []).filter(j => j.KendaraanID === k.ID && j.Status === 'Aktif');
+            const firstJadwal = jadwalKnd[0] || null;
+            const days = firstJadwal ? Math.ceil((Date.parse(String(firstJadwal.JatuhTempo || '')) - Date.now()) / 86400000) : null;
             const isSel = selected && selected.ID === k.ID;
+
             return `
-              <div class="card" style="cursor:pointer;border-color:${isSel ? 'var(--primary)' : 'var(--border-color)'};" onclick="App.selectKendaraan('${esc(k.ID)}')">
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-                  <div>
-                    <div class="fw-700" style="font-size:16px;">${esc(k.Nama)} ${isSel ? '<span class="badge badge-info">Dipilih</span>' : ''}</div>
-                    <div style="font-family:var(--font-mono);color:var(--text-muted);font-size:12.5px;">${esc(k.NoPolisi)} • ${esc(k.Jenis)}</div>
+              <div class="card" style="padding:15px;border-color:${isSel ? 'var(--primary)' : 'var(--border-color)'};" onclick="App.selectKendaraan('${esc(k.ID)}')">
+                <div class="m-card-row">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div class="m-thumb-box">${ICONS.kendaraan}</div>
+                    <div style="min-width:0;">
+                      <div class="fw-700" style="font-size:16px;">${esc(k.Nama)}</div>
+                      <div class="text-muted tnum" style="font-size:12.5px;">${esc(k.NoPolisi || '—')} • ${num(k.Odometer)} km</div>
+                    </div>
                   </div>
-                  <span class="badge badge-success">Laik Jalan</span>
+                  <span class="badge badge-neutral" style="background:#0F172A;color:#fff;border-color:#0F172A;">${esc(k.Kapasitas || k.Jenis)}</span>
                 </div>
-                <div style="display:flex;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:13px;">
-                  <span>Supir: <b>${esc(k.Pengemudi)}</b></span>
-                  <span>Kapasitas: <b>${esc(k.Kapasitas)}</b></span>
-                </div>
-                ${jadwalKnd.map(j => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12.5px;">
-                    <span>${esc(j.Judul)} (${fmtDate(j.JatuhTempo)})</span>
-                    ${isAdmin() ? `<button type="button" class="btn btn-sm" onclick="event.stopPropagation();App.selesaikanPengingat('${esc(j.ID)}')">✓ Tandai Selesai</button>` : ''}
+
+                <button type="button" class="btn btn-block btn-sm" style="margin-top:10px;background:var(--primary-soft);color:var(--primary);border-color:var(--primary-border);" onclick="event.stopPropagation();App.openRiwayatServisPopup('${esc(k.ID)}')">
+                  🕒 Riwayat Servis &amp; Oli (${(d.catatanServis || []).filter(s => s.KendaraanID === k.ID).length})
+                </button>
+
+                ${firstJadwal ? `
+                  <div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg-elevated);display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div>
+                      <div class="fw-600" style="font-size:13.5px;">${esc(firstJadwal.Judul)}</div>
+                      <div class="text-muted" style="font-size:12px;">${fmtDate(firstJadwal.JatuhTempo)}</div>
+                    </div>
+                    <span class="badge ${days !== null && days <= 14 ? 'badge-danger' : (days !== null && days <= 35 ? 'badge-warning' : 'badge-info')}">
+                      ${days === null || isNaN(days) ? '-' : (days < 0 ? 'Lewat ' + Math.abs(days) + ' hr' : days + ' Hari Lagi')}
+                    </span>
                   </div>
-                `).join('')}
+                ` : ''}
+
+                ${isAdmin() ? `
+                  <div style="display:flex;align-items:center;gap:8px;margin-top:12px;">
+                    <button type="button" class="btn btn-primary" style="flex:1;min-height:36px;" onclick="event.stopPropagation();${firstJadwal ? `App.selesaikanPengingat('${esc(firstJadwal.ID)}')` : `App.openPengingatModal('${esc(k.ID)}')`}">
+                      ${firstJadwal ? 'Tandai Selesai' : '+ Jadwal Pajak/Servis'}
+                    </button>
+                    <div class="action-row-inline">
+                      <button type="button" class="act-icon-btn" title="Tambah Pengingat" onclick="event.stopPropagation();App.openPengingatModal('${esc(k.ID)}')">${ICONS.bell}</button>
+                      <button type="button" class="act-icon-btn" title="Ubah Kendaraan" onclick="event.stopPropagation();App.openKendaraanModal('${esc(k.ID)}')">${ICONS.edit}</button>
+                      <button type="button" class="act-icon-btn danger" title="Hapus Kendaraan" onclick="event.stopPropagation();App.hapusKendaraan('${esc(k.ID)}')">${ICONS.trash}</button>
+                    </div>
+                  </div>
+                ` : ''}
               </div>
             `;
-          }).join('') || '<div class="card text-muted">Armada tidak ditemukan.</div>'}
+          }).join('') || '<div class="card text-muted">Belum ada armada kendaraan.</div>'}
         </div>
 
         ${selected ? `
-          <div class="card">
+          <div class="card desktop-only">
             <div class="card-head">
               <div>
-                <small class="text-primary-blue fw-700">DETAIL OPERATIONAL ARMADA</small>
+                <small class="text-primary-blue fw-700">DETAIL OPERASIONAL ARMADA</small>
                 <h3>${esc(selected.Nama)} (${esc(selected.NoPolisi)})</h3>
               </div>
-              ${isAdmin() ? `<button type="button" class="btn btn-sm" onclick="App.openKendaraanModal('${esc(selected.ID)}')">✎ Ubah</button>` : ''}
+              ${isAdmin() ? `
+                <div class="action-row-inline">
+                  <button type="button" class="act-icon-btn" title="Ubah" onclick="App.openKendaraanModal('${esc(selected.ID)}')">${ICONS.edit}</button>
+                  <button type="button" class="act-icon-btn danger" title="Hapus" onclick="App.hapusKendaraan('${esc(selected.ID)}')">${ICONS.trash}</button>
+                </div>
+              ` : ''}
             </div>
 
-            <div style="padding:14px;border-radius:var(--r-md);background:var(--bg-elevated);border:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div style="padding:14px;border-radius:12px;background:var(--bg-elevated);border:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
               <div>
-                <div class="text-muted" style="font-size:12px;">Odometer Terakhir</div>
+                <div class="text-muted" style="font-size:12px;">Odometer Terakhir • Supir: ${esc(selected.Pengemudi || '-')}</div>
                 <div class="fw-700 tnum" style="font-size:22px;">${num(selected.Odometer)} km</div>
               </div>
-              ${isAdmin() ? `<button type="button" class="btn btn-sm" onclick="App.openServisModal('${esc(selected.ID)}')">+ Catat Servis / Update KM</button>` : ''}
+              ${isAdmin() ? `<button type="button" class="btn btn-sm" onclick="App.openServisModal('${esc(selected.ID)}')">+ Catat Servis / KM</button>` : ''}
             </div>
 
             <h4 style="margin-bottom:8px;">Riwayat Servis &amp; Ganti Oli</h4>
             <div style="display:flex;flex-direction:column;gap:8px;">
               ${(d.catatanServis || []).filter(s => s.KendaraanID === selected.ID).slice().reverse().map(sv => `
-                <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--r-md);font-size:13px;">
+                <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;font-size:13px;">
                   <div style="display:flex;justify-content:space-between;"><b>${esc(sv.Jenis)}</b><b class="tnum">${rp(sv.Biaya)}</b></div>
                   <div class="text-muted">${fmtDate(sv.Tanggal)} • KM ${num(sv.Odometer)} • ${esc(sv.Bengkel)}</div>
-                  ${sv.BerikutTanggal || sv.BerikutKm ? `<div class="text-primary-blue" style="font-size:12px;margin-top:2px;">Jadwal Berikutnya: ${sv.BerikutTanggal ? fmtDate(sv.BerikutTanggal) : ''} ${sv.BerikutKm ? ' / ' + num(sv.BerikutKm) + ' km' : ''}</div>` : ''}
                 </div>
               `).join('') || '<p class="text-muted">Belum ada catatan servis untuk armada ini.</p>'}
             </div>
@@ -1467,23 +1786,23 @@
   }
 
   // ========================================================================
-  // VIEW 10: ABSENSI & GAJI KARYAWAN (PRD 5.11)
+  // VIEW 10: ABSENSI & GAJI KARYAWAN (Desktop + Mobile Cards)
   // ========================================================================
   function viewAbsensi() {
     const d = Store.data;
     const u = Store.session.user;
     const today = todayStr();
-    const myToday = (d.absensi || []).find(a => String(a.Tanggal).slice(0, 10) === today && a.Karyawan === u.Nama);
+    const myToday = (d.absensi || []).find(a => String(a.Tanggal || '').slice(0, 10) === today && a.Karyawan === u.Nama);
 
     return `
       <div class="page-header">
         <div>
-          <h1>Absensi Shift &amp; ${isAdmin() ? 'Gaji Karyawan' : 'Kehadiran'}</h1>
+          <h1>Absensi &amp; ${isAdmin() ? 'Gaji Karyawan' : 'Kehadiran'}</h1>
           <p>Presensi masuk &amp; pulang harian karyawan toko.</p>
         </div>
         <div class="header-actions">
-          ${!myToday ? `<button type="button" class="btn btn-primary" onclick="App.catatAbsensi('masuk')">▶ Absen Masuk Sekarang</button>` : ''}
-          ${myToday && !myToday.JamPulang ? `<button type="button" class="btn btn-success" onclick="App.catatAbsensi('pulang')">⏹ Absen Pulang Sekarang</button>` : ''}
+          ${!myToday ? `<button type="button" class="btn btn-primary" onclick="App.catatAbsensi('masuk')">▶ Absen Masuk</button>` : ''}
+          ${myToday && !myToday.JamPulang ? `<button type="button" class="btn btn-success" onclick="App.catatAbsensi('pulang')">⏹ Absen Pulang</button>` : ''}
           ${isAdmin() && UI.absensiTab === 'gaji' ? `<button type="button" class="btn btn-primary" onclick="App.openGajiModal()">+ Atur Gaji</button>` : ''}
         </div>
       </div>
@@ -1491,46 +1810,40 @@
       ${isAdmin() ? `
         <div class="tab-bar">
           <button type="button" class="tab-btn ${UI.absensiTab === 'absensi' ? 'active' : ''}" onclick="App.setSubTab('absensiTab', 'absensi')">Log Kehadiran (${(d.absensi || []).length})</button>
-          <button type="button" class="tab-btn ${UI.absensiTab === 'gaji' ? 'active' : ''}" onclick="App.setSubTab('absensiTab', 'gaji')">Master Gaji Karyawan (Khusus Admin)</button>
+          <button type="button" class="tab-btn ${UI.absensiTab === 'gaji' ? 'active' : ''}" onclick="App.setSubTab('absensiTab', 'gaji')">Master Gaji Karyawan</button>
         </div>
       ` : ''}
 
       ${UI.absensiTab === 'gaji' && isAdmin() ? `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
-          <thead><tr><th>Nama Karyawan</th><th>Skema Gaji</th><th class="text-right">Nominal</th><th>Berlaku Mulai</th><th>Diubah Oleh</th></tr></thead>
-          <tbody>
-            ${(d.gaji || []).map(g => `
-              <tr>
-                <td class="fw-700">${esc(g.Karyawan)}</td>
-                <td><span class="badge badge-info">${esc(g.Jenis)}</span></td>
-                <td class="text-right fw-700 tnum">${rp(g.Nominal)}</td>
-                <td>${fmtDate(g.BerlakuMulai)}</td>
-                <td>${esc(g.DiubahOleh)}</td>
-              </tr>
-            `).join('') || '<tr><td colspan="5" class="text-center text-muted">Belum ada pengaturan gaji.</td></tr>'}
-          </tbody>
-        </table></div></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          ${(d.gaji || []).map(g => `
+            <div class="m-card-row" style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;">
+              <div><b>${esc(g.Karyawan)}</b><div class="text-muted" style="font-size:12px;">Skema ${esc(g.Jenis)} • Mulai ${fmtDate(g.BerlakuMulai)}</div></div>
+              <div class="action-row-inline">
+                <b class="tnum" style="margin-right:8px;">${rp(g.Nominal)}</b>
+                <button type="button" class="act-icon-btn danger" title="Hapus Gaji" onclick="App.hapusGaji('${esc(g.ID)}')">${ICONS.trash}</button>
+              </div>
+            </div>
+          `).join('') || '<p class="text-center text-muted">Belum ada pengaturan gaji.</p>'}
+        </div>
       ` : `
-        <div class="table-card"><div class="table-wrap"><table class="data-table">
-          <thead><tr><th>Tanggal</th><th>Nama Karyawan</th><th>Jam Masuk</th><th>Jam Pulang</th><th>Keterangan</th></tr></thead>
-          <tbody>
-            ${(d.absensi || []).slice().reverse().map(a => `
-              <tr>
-                <td>${fmtDate(a.Tanggal)}</td>
-                <td class="fw-700">${esc(a.Karyawan)}</td>
-                <td class="tnum text-success fw-600">${esc(a.JamMasuk || '-')}</td>
-                <td class="tnum">${esc(a.JamPulang || 'Belum pulang')}</td>
-                <td>${esc(a.Keterangan || '-')}</td>
-              </tr>
-            `).join('') || '<tr><td colspan="5" class="text-center text-muted">Belum ada data absensi.</td></tr>'}
-          </tbody>
-        </table></div></div>
+        <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+          ${(d.absensi || []).slice().reverse().map(a => `
+            <div class="m-card-row" style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;">
+              <div><b>${esc(a.Karyawan)}</b><div class="text-muted" style="font-size:12px;">${fmtDate(a.Tanggal)} • ${esc(a.Keterangan || '-')}</div></div>
+              <div class="tnum" style="text-align:right;font-size:13px;">
+                <span class="text-success fw-600">Masuk: ${esc(a.JamMasuk || '-')}</span><br>
+                <span class="text-muted">Pulang: ${esc(a.JamPulang || '-')}</span>
+              </div>
+            </div>
+          `).join('') || '<p class="text-center text-muted">Belum ada data absensi.</p>'}
+        </div>
       `}
     `;
   }
 
   // ========================================================================
-  // VIEW 11: PERSETUJUAN ADMIN (PRD 5.11)
+  // VIEW 11: PERSETUJUAN ADMIN
   // ========================================================================
   function viewPersetujuan() {
     const list = (Store.data.persetujuan || []).slice().reverse();
@@ -1538,42 +1851,32 @@
       <div class="page-header">
         <div>
           <h1>Persetujuan Perubahan &amp; Opname</h1>
-          <p>Tinjau permintaan pembatalan/koreksi nota dari Kasir serta hasil Stok Opname fisik sebelum mengubah stok sistem.</p>
+          <p>Tinjau permintaan pembatalan/koreksi nota dari Kasir serta hasil Stok Opname fisik.</p>
         </div>
       </div>
 
-      <div class="table-card">
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead><tr><th>Waktu</th><th>Jenis</th><th>Target</th><th>Pengaju &amp; Alasan</th><th>Rincian Perubahan</th><th>Status</th><th class="text-right">Keputusan</th></tr></thead>
-            <tbody>
-              ${list.map(p => `
-                <tr>
-                  <td>${fmtDateTime(p.Tanggal)}</td>
-                  <td><span class="badge badge-info">${esc(p.Jenis)}</span></td>
-                  <td class="fw-700" style="font-family:var(--font-mono);">${esc(p.Target)}</td>
-                  <td><b>${esc(p.Pengaju)}</b><div class="text-muted" style="font-size:12px;">${esc(p.Alasan)}</div></td>
-                  <td><small style="font-family:var(--font-mono);word-break:break-all;">${esc(String(p.DataSesudah || '').slice(0, 140))}</small></td>
-                  <td><span class="badge ${p.Status === 'Disetujui' ? 'badge-success' : (p.Status === 'Ditolak' ? 'badge-danger' : 'badge-warning')}">${esc(p.Status)}</span></td>
-                  <td class="text-right">
-                    ${p.Status === 'Menunggu' ? `
-                      <div style="display:inline-flex;gap:6px;">
-                        <button type="button" class="btn btn-success btn-sm" onclick="App.prosesPersetujuan('${esc(p.ID)}', true)">✓ Setujui</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="App.prosesPersetujuan('${esc(p.ID)}', false)">✕ Tolak</button>
-                      </div>
-                    ` : 'Selesai'}
-                  </td>
-                </tr>
-              `).join('') || '<tr><td colspan="7" class="text-center text-muted">Tidak ada permintaan persetujuan.</td></tr>'}
-            </tbody>
-          </table>
-        </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        ${list.map(p => `
+          <div class="card">
+            <div class="m-card-row">
+              <div><span class="badge badge-info">${esc(p.Jenis)}</span> <b style="font-family:var(--font-mono);margin-left:6px;">${esc(p.Target)}</b></div>
+              <span class="badge ${p.Status === 'Disetujui' ? 'badge-success' : (p.Status === 'Ditolak' ? 'badge-danger' : 'badge-warning')}">${esc(p.Status)}</span>
+            </div>
+            <div style="margin-top:8px;font-size:13px;">Diajukan oleh <b>${esc(p.Pengaju)}</b> (${fmtDateTime(p.Tanggal)}) — Alasan: <i>${esc(p.Alasan)}</i></div>
+            ${p.Status === 'Menunggu' ? `
+              <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
+                <button type="button" class="btn btn-success btn-sm" onclick="App.prosesPersetujuan('${esc(p.ID)}', true)">✓ Setujui</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="App.prosesPersetujuan('${esc(p.ID)}', false)">✕ Tolak</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('') || '<div class="card text-center text-muted">Tidak ada permintaan persetujuan.</div>'}
       </div>
     `;
   }
 
   // ========================================================================
-  // VIEW 12: PENGATURAN BERTAB 6 (screen (06).png & PRD 5.13)
+  // VIEW 12: PENGATURAN BERTAB 6 (Hapus Akun Karyawan + Buka Spreadsheet!)
   // ========================================================================
   function viewPengaturan() {
     const d = Store.data;
@@ -1593,7 +1896,7 @@
       <div class="page-header">
         <div>
           <h1>Pengaturan Aplikasi</h1>
-          <p>Kelola identitas toko, format struk thermal, hak akses kasir, token rahasia Script Properties, migrasi, serta cadangan database.</p>
+          <p>Kelola identitas toko, printer thermal, hak akses, token WA Fonnte, akun karyawan, migrasi, dan cadangan spreadsheet.</p>
         </div>
       </div>
 
@@ -1604,7 +1907,7 @@
       ${UI.settingsTab === 'toko' ? `
         <div class="grid-2col">
           <form class="card" onsubmit="App.saveSettingsForm(event)">
-            <div class="card-head"><div><h3>Informasi Toko &amp; Nota</h3><p>Detail ini dicetak otomatis pada kepala dan kaki struk transaksi kasir.</p></div></div>
+            <div class="card-head"><div><h3>Informasi Toko &amp; Nota</h3><p>Dicetak otomatis pada kepala dan kaki struk kasir.</p></div></div>
             <div class="form-group"><label>Nama Toko</label><input name="toko_nama" class="input" value="${esc(s.toko_nama || '')}" required></div>
             <div class="form-group"><label>Alamat Toko</label><textarea name="toko_alamat" class="input">${esc(s.toko_alamat || '')}</textarea></div>
             <div class="form-group"><label>Nomor WhatsApp Toko</label><input name="toko_wa" class="input" value="${esc(s.toko_wa || '')}"></div>
@@ -1618,14 +1921,14 @@
 
           <div class="card">
             <div class="card-head">
-              <div><h3>Printer &amp; Nota</h3><p>Atur lebar kertas thermal per perangkat &amp; pratinjau hasil cetak tajam.</p></div>
-              <span class="badge badge-neutral">ESC/POS &amp; PNG Ready</span>
+              <div><h3>Printer &amp; Nota</h3><p>Ukuran kertas thermal per perangkat &amp; pratinjau cetak.</p></div>
+              <span class="badge badge-neutral">ESC/POS Ready</span>
             </div>
             <div class="form-group">
               <label>Ukuran Kertas Thermal</label>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                <button type="button" class="btn ${prefs.kertas === '58' ? 'btn-primary' : ''}" onclick="App.setPrinterPref('kertas', '58')">🧾 58 mm (384 titik)</button>
-                <button type="button" class="btn ${prefs.kertas === '80' ? 'btn-primary' : ''}" onclick="App.setPrinterPref('kertas', '80')">🧾 80 mm (576 titik)</button>
+                <button type="button" class="btn ${prefs.kertas === '58' ? 'btn-primary' : ''}" onclick="App.setPrinterPref('kertas', '58')">🧾 58 mm</button>
+                <button type="button" class="btn ${prefs.kertas === '80' ? 'btn-primary' : ''}" onclick="App.setPrinterPref('80' === '80' ? 'kertas' : 'kertas', '80')">🧾 80 mm</button>
               </div>
             </div>
             <div class="form-group">
@@ -1634,14 +1937,9 @@
                 <span class="badge badge-info tnum" id="lbl-huruf-pct">${prefs.huruf}%</span>
               </div>
               <input type="range" min="50" max="200" step="5" value="${prefs.huruf}" oninput="App.setPrinterPref('huruf', this.value)" style="width:100%;accent-color:var(--primary);">
-              <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--text-muted);">
-                <span>50% (Padat)</span><span>100% (Standar)</span><span>200% (Besar)</span>
-              </div>
             </div>
-
             <div id="live-struk-preview" class="thermal-preview-stage" style="margin:12px 0;"></div>
-
-            <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;justify-content:flex-end;">
               <button type="button" class="btn" onclick="App.cetakTesStruk()">🖨 Cetak Tes</button>
             </div>
           </div>
@@ -1651,7 +1949,7 @@
       ${UI.settingsTab === 'akses' ? `
         <div class="grid-2col">
           <form class="card" onsubmit="App.saveAksesForm(event)">
-            <div class="card-head"><div><h3>Hak Akses Karyawan Kasir &amp; Jam Shift</h3><p>Divalidasi langsung di server Google Apps Script.</p></div></div>
+            <div class="card-head"><div><h3>Hak Akses Kasir &amp; Jam Shift</h3><p>Divalidasi langsung di server Google Apps Script.</p></div></div>
             ${[
               { k: 'perm_piutang_tambah', l: 'Izinkan Kasir menambah transaksi Piutang / Tempo' },
               { k: 'perm_titipan_tambah', l: 'Izinkan Kasir mencatat Titipan Barang pelanggan' },
@@ -1660,21 +1958,21 @@
               { k: 'perm_kendaraan_lihat', l: 'Izinkan Kasir melihat jadwal Kendaraan & Armada' }
             ].map(p => `
               <label style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer;">
-                <input type="checkbox" name="${p.k}" value="1" ${s[p.k] !== '0' ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary);">
+                <input type="checkbox" name="${p.k}" value="1" ${String(s[p.k]) !== '0' ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--primary);">
                 <span>${esc(p.l)}</span>
               </label>
             `).join('')}
 
             <div class="form-row-3" style="margin-top:14px;">
-              <div class="form-group"><label>Shift Pagi Mulai</label><input type="time" name="shift_pagi" class="input" value="${esc(s.shift_pagi || '07:00')}"></div>
-              <div class="form-group"><label>Shift Sore Mulai</label><input type="time" name="shift_sore" class="input" value="${esc(s.shift_sore || '15:00')}"></div>
-              <div class="form-group"><label>Jam Tutup Toko</label><input type="time" name="shift_selesai" class="input" value="${esc(s.shift_selesai || '21:00')}"></div>
+              <div class="form-group"><label>Shift Pagi</label><input type="time" name="shift_pagi" class="input" value="${esc(s.shift_pagi || '07:00')}"></div>
+              <div class="form-group"><label>Shift Sore</label><input type="time" name="shift_sore" class="input" value="${esc(s.shift_sore || '15:00')}"></div>
+              <div class="form-group"><label>Tutup Toko</label><input type="time" name="shift_selesai" class="input" value="${esc(s.shift_selesai || '21:00')}"></div>
             </div>
             <button type="submit" class="btn btn-primary">💾 Simpan Hak Akses &amp; Shift</button>
           </form>
 
           <div class="card">
-            <div class="card-head"><div><h3>Kelola Pilihan Dropdown</h3><p>Ganti nama otomatis memperbarui data barang/transaksi terkait.</p></div></div>
+            <div class="card-head"><div><h3>Kelola Pilihan Dropdown</h3><p>Juga dapat ditambah/diedit/dihapus langsung dari modal Tambah/Ubah Barang.</p></div></div>
             <div class="form-group">
               <label>Pilih Daftar</label>
               <select class="input" onchange="App.setSubTab('dropdownKey', this.value)">
@@ -1691,11 +1989,11 @@
             </div>
             <div style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
               ${parseJsonList(s[UI.dropdownKey], []).map(item => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:var(--r-md);">
+                <div class="m-card-row" style="padding:8px 10px;border:1px solid var(--border-subtle);border-radius:8px;">
                   <span class="fw-600">${esc(item)}</span>
-                  <div style="display:flex;gap:4px;">
-                    <button type="button" class="btn btn-sm" onclick="App.renameOpsi('${esc(item)}')">Ganti Nama</button>
-                    <button type="button" class="btn btn-danger btn-sm" onclick="App.hapusOpsi('${esc(item)}')">✕</button>
+                  <div class="action-row-inline">
+                    <button type="button" class="act-icon-btn" title="Ganti Nama" onclick="App.renameOpsi('${esc(item)}')">${ICONS.edit}</button>
+                    <button type="button" class="act-icon-btn danger" title="Hapus" onclick="App.hapusOpsi('${esc(item)}')">${ICONS.trash}</button>
                   </div>
                 </div>
               `).join('')}
@@ -1707,59 +2005,83 @@
       ${UI.settingsTab === 'pengingat' ? `
         <div class="grid-2col">
           <form class="card" onsubmit="App.saveSettingsForm(event)">
-            <div class="card-head"><div><h3>Pengingat Pajak &amp; Servis Harian</h3><p>Dikirim otomatis via Email &amp; WhatsApp sesuai batas hari sebelum jatuh tempo.</p></div></div>
+            <div class="card-head"><div><h3>Pengingat Pajak &amp; Servis Harian</h3><p>Dikirim otomatis via Email &amp; WhatsApp.</p></div></div>
             <div class="form-row">
-              <div class="form-group"><label>Ingatkan H- (hari sebelum tempo)</label><input type="number" name="pengingat_hari_sebelum" class="input tnum" value="${esc(s.pengingat_hari_sebelum || '14')}"></div>
-              <div class="form-group"><label>Jam Pemeriksaan Harian (WIB)</label><input type="number" min="0" max="23" name="pengingat_jam" class="input tnum" value="${esc(s.pengingat_jam || '7')}"></div>
+              <div class="form-group"><label>Ingatkan H- (hari)</label><input type="number" name="pengingat_hari_sebelum" class="input tnum" value="${esc(s.pengingat_hari_sebelum || '14')}"></div>
+              <div class="form-group"><label>Jam Pemeriksaan (WIB)</label><input type="number" min="0" max="23" name="pengingat_jam" class="input tnum" value="${esc(s.pengingat_jam || '7')}"></div>
             </div>
-            <div class="form-group"><label>Daftar Penerima Email (pisahkan koma)</label><input name="pengingat_email" class="input" placeholder="owner@kianjaya.co.id" value="${esc(s.pengingat_email || '')}"></div>
-            <div class="form-group"><label>Daftar Nomor WhatsApp Penerima Pengingat</label><input name="pengingat_wa" class="input" placeholder="081288994455" value="${esc(s.pengingat_wa || '')}"></div>
-            <button type="submit" class="btn btn-primary">💾 Simpan Jadwal Pengingat</button>
+            <div class="form-group"><label>Penerima Email (pisahkan koma)</label><input name="pengingat_email" class="input" value="${esc(s.pengingat_email || '')}"></div>
+            <div class="form-group"><label>Nomor WhatsApp Penerima Pengingat</label><input name="pengingat_wa" class="input" value="${esc(s.pengingat_wa || '')}"></div>
+            <button type="submit" class="btn btn-primary">💾 Simpan Pengingat</button>
           </form>
 
           <div class="card">
             <div class="card-head">
-              <div><h3>Kredensial &amp; Token API Rahasia (Fonnte)</h3><p>Diamankan 100% di Script Properties server — tidak pernah dikirim ke browser.</p></div>
-              <span class="badge ${s.fonnte_ada === '1' ? 'badge-success' : 'badge-neutral'}">${s.fonnte_ada === '1' ? 'Token Terpasang' : 'Belum Ada Token'}</span>
+              <div><h3>Token API Rahasia (Fonnte WA)</h3><p>Tersimpan aman di Script Properties server.</p></div>
+              <span class="badge ${s.fonnte_ada === '1' ? 'badge-success' : 'badge-neutral'}">${s.fonnte_ada === '1' ? 'Terpasang' : 'Kosong'}</span>
             </div>
-            ${s.fonnte_mask ? `<div style="padding:10px 12px;background:var(--bg-elevated);border-radius:var(--r-md);margin-bottom:12px;font-family:var(--font-mono);font-size:13px;">Token Aktif: <b>${esc(s.fonnte_mask)}</b></div>` : ''}
-            <div class="form-group">
-              <label>Pasang / Ganti Token Fonnte Baru</label>
-              <input id="inp-fonnte-token" type="password" class="input" placeholder="Tempel token API dari dashboard Fonnte..." autocomplete="off">
-            </div>
+            ${s.fonnte_mask ? `<div style="padding:10px 12px;background:var(--bg-elevated);border-radius:8px;margin-bottom:12px;font-family:var(--font-mono);font-size:13px;">Token: <b>${esc(s.fonnte_mask)}</b></div>` : ''}
+            <div class="form-group"><label>Token Fonnte Baru</label><input id="inp-fonnte-token" type="password" class="input" placeholder="Tempel token API Fonnte..." autocomplete="off"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary" onclick="App.simpanTokenFonnte()">🔐 Simpan ke Script Properties</button>
-              <button type="button" class="btn" onclick="App.tesKirimFonnte()">📲 Kirim WA Uji</button>
-              ${s.fonnte_ada === '1' ? `<button type="button" class="btn btn-danger" onclick="App.hapusTokenFonnte()">Hapus Token</button>` : ''}
+              <button type="button" class="btn btn-primary" onclick="App.simpanTokenFonnte()">🔐 Simpan Token</button>
+              <button type="button" class="btn" onclick="App.tesKirimFonnte()">📲 WA Uji</button>
+              ${s.fonnte_ada === '1' ? `<button type="button" class="btn btn-danger" onclick="App.hapusTokenFonnte()">Hapus</button>` : ''}
             </div>
           </div>
         </div>
       ` : ''}
 
       ${UI.settingsTab === 'karyawan' ? `
-        <div class="table-card">
-          <div style="padding:14px 18px;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;">
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="padding:14px 18px;border-bottom:1px solid var(--border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <h3 style="font-size:16px;">Daftar Akun Admin &amp; Karyawan Kasir</h3>
             <button type="button" class="btn btn-primary btn-sm" onclick="App.openKaryawanModal()">+ Tambah Akun</button>
           </div>
-          <div class="table-wrap">
+
+          <div class="table-wrap desktop-only">
             <table class="data-table">
-              <thead><tr><th>Nama Lengkap</th><th>Email Login</th><th>Peran</th><th>Status</th><th>PIN</th><th class="text-right">Aksi</th></tr></thead>
+              <thead><tr><th>Nama Lengkap</th><th>Email Login</th><th>Peran</th><th>Status</th><th class="text-right">Aksi</th></tr></thead>
               <tbody>
-                ${(d.karyawan || []).map(k => `
-                  <tr>
-                    <td class="fw-700">${esc(k.Nama)}</td>
-                    <td>${esc(k.Email)}</td>
-                    <td><span class="badge ${k.Role === 'Admin' ? 'badge-info' : 'badge-neutral'}">${esc(k.Role)}</span></td>
-                    <td><span class="badge ${k.Aktif === 'Tidak' ? 'badge-danger' : 'badge-success'}">${k.Aktif === 'Tidak' ? 'Nonaktif' : 'Aktif'}</span></td>
-                    <td class="text-muted">•••••• (Hash HMAC)</td>
-                    <td class="text-right">
-                      <button type="button" class="btn btn-sm" onclick="App.openKaryawanModal('${esc(k.ID)}')">✎ Ubah / Reset PIN</button>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${(d.karyawan || []).map(k => {
+                  const isSelf = String(k.Email || '').toLowerCase() === String(Store.session.user.Email || '').toLowerCase();
+                  return `
+                    <tr>
+                      <td class="fw-700">${esc(k.Nama)} ${isSelf ? '<span class="badge badge-info">Anda</span>' : ''}</td>
+                      <td>${esc(k.Email)}</td>
+                      <td><span class="badge ${k.Role === 'Admin' ? 'badge-info' : 'badge-neutral'}">${esc(k.Role)}</span></td>
+                      <td><span class="badge ${k.Aktif === 'Tidak' ? 'badge-danger' : 'badge-success'}">${k.Aktif === 'Tidak' ? 'Nonaktif' : 'Aktif'}</span></td>
+                      <td class="text-right">
+                        <div class="action-row-inline">
+                          <button type="button" class="act-icon-btn" title="Ubah / Reset PIN" onclick="App.openKaryawanModal('${esc(k.ID)}')">${ICONS.edit}</button>
+                          <button type="button" class="act-icon-btn danger" title="${isSelf ? 'Akun yang sedang dipakai tidak dapat dihapus' : 'Hapus Akun Karyawan'}" ${isSelf ? 'disabled style="opacity:0.35;cursor:not-allowed;"' : ''} onclick="App.hapusKaryawan('${esc(k.ID)}')">${ICONS.trash}</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
+          </div>
+
+          <div class="mobile-only" style="padding:12px;">
+            ${(d.karyawan || []).map(k => {
+              const isSelf = String(k.Email || '').toLowerCase() === String(Store.session.user.Email || '').toLowerCase();
+              return `
+                <div class="m-card">
+                  <div class="m-card-row">
+                    <div><b>${esc(k.Nama)}</b><div class="text-muted" style="font-size:12px;">${esc(k.Email)}</div></div>
+                    <span class="badge ${k.Role === 'Admin' ? 'badge-info' : 'badge-neutral'}">${esc(k.Role)}</span>
+                  </div>
+                  <div class="m-card-row" style="padding-top:6px;border-top:1px solid var(--border-subtle);">
+                    <span class="badge ${k.Aktif === 'Tidak' ? 'badge-danger' : 'badge-success'}">${k.Aktif === 'Tidak' ? 'Nonaktif' : 'Aktif'}</span>
+                    <div class="action-row-inline">
+                      <button type="button" class="act-icon-btn" title="Ubah / Reset PIN" onclick="App.openKaryawanModal('${esc(k.ID)}')">${ICONS.edit}</button>
+                      <button type="button" class="act-icon-btn danger" title="Hapus Akun" ${isSelf ? 'disabled style="opacity:0.35;"' : ''} onclick="App.hapusKaryawan('${esc(k.ID)}')">${ICONS.trash}</button>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         </div>
       ` : ''}
@@ -1769,39 +2091,25 @@
           <div class="card-head">
             <div>
               <h3>Migrasi &amp; Delta-Sync Database dari Spreadsheet Lama</h3>
-              <p>Spreadsheet lama hanya dibaca (tidak disentuh). Pencocokan berbasis nama header, idempoten tanpa duplikat, dan tidak menimpa data baru.</p>
+              <p>Spreadsheet lama hanya dibaca. Pencocokan berbasis nama header, idempoten tanpa duplikat, dan tidak menimpa data baru.</p>
             </div>
           </div>
           <div class="form-group">
-            <label>URL atau ID Google Spreadsheet Lama (harus di akun Google yang sama)</label>
-            <input id="inp-migrasi-url" class="input" placeholder="https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz.../edit" value="${esc(UI.migrasiSourceUrl)}">
+            <label>URL atau ID Google Spreadsheet Lama</label>
+            <input id="inp-migrasi-url" class="input" placeholder="https://docs.google.com/spreadsheets/d/1AbCdEf.../edit" value="${esc(UI.migrasiSourceUrl)}">
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-            <button type="button" class="btn" onclick="App.jalankanMigrasi(true)">🔍 1. Pindai Simulasi (Dry-Run)</button>
-            <button type="button" class="btn btn-primary" onclick="App.jalankanMigrasi(false)">🚀 2. Eksekusi Impor / Delta-Sync</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <button type="button" class="btn" onclick="App.jalankanMigrasi(true)">🔍 1. Pindai (Dry-Run)</button>
+            <button type="button" class="btn btn-primary" onclick="App.jalankanMigrasi(false)">🚀 2. Eksekusi Impor</button>
           </div>
           ${UI.migrasiResult ? `
-            <div style="padding:12px;border-radius:var(--r-md);background:var(--bg-elevated);margin-bottom:12px;">
-              <b>Hasil ${UI.migrasiResult.dryRun ? 'Simulasi Pindai (Dry-Run)' : 'Eksekusi Migrasi'}</b> dari <i>${esc(UI.migrasiResult.sourceTitle)}</i>:
-              Sumber <b>${num(UI.migrasiResult.ringkasan.sumber)}</b> baris •
+            <div style="padding:12px;border-radius:10px;background:var(--bg-elevated);font-size:13px;">
+              <b>Hasil ${UI.migrasiResult.dryRun ? 'Pindai (Dry-Run)' : 'Migrasi'}</b>:
+              Sumber <b>${num(UI.migrasiResult.ringkasan.sumber)}</b> •
               Baru <b class="text-success">+${num(UI.migrasiResult.ringkasan.baru)}</b> •
               Dilengkapi <b class="text-primary-blue">${num(UI.migrasiResult.ringkasan.dilengkapi)}</b> •
               Dilewati <b>${num(UI.migrasiResult.ringkasan.dilewati)}</b>
             </div>
-            <div class="table-wrap"><table class="data-table">
-              <thead><tr><th>Nama Sheet</th><th class="text-right">Baris Sumber</th><th class="text-right">Baris Baru</th><th class="text-right">Sel Dilengkapi</th><th class="text-right">Dilewati</th></tr></thead>
-              <tbody>
-                ${(UI.migrasiResult.detail || []).map(r => `
-                  <tr>
-                    <td class="fw-600">${esc(r.sheet)} ${!r.adaDiSumber ? '<small class="text-muted">(tidak ada di sumber)</small>' : ''}</td>
-                    <td class="text-right tnum">${num(r.sumber)}</td>
-                    <td class="text-right tnum text-success fw-700">+${num(r.baru)}</td>
-                    <td class="text-right tnum">${num(r.dilengkapi)}</td>
-                    <td class="text-right tnum text-muted">${num(r.dilewati)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table></div>
           ` : ''}
         </div>
       ` : ''}
@@ -1809,16 +2117,17 @@
       ${UI.settingsTab === 'cadangan' ? `
         <div class="grid-2col" style="margin-bottom:16px;">
           <div class="card">
-            <div class="card-head"><div><h3>Cadangan Database Google Drive</h3><p>Mode "Satu Berkas" menimpa <code>Backup_Kasir_Terbaru</code> agar Drive tidak penuh.</p></div></div>
+            <div class="card-head"><div><h3>Database Spreadsheet &amp; Cadangan Drive</h3><p>Buka langsung Google Sheets database utama atau buat salinan cadangan.</p></div></div>
             <div class="form-group">
               <label>Mode Pencadangan Otomatis</label>
               <select id="sel-backup-mode" class="input" onchange="App.ubahModeBackup(this.value)">
-                <option value="satu" ${s.backup_mode === 'satu' ? 'selected' : ''}>Satu Berkas Terbaru (Backup_Kasir_Terbaru — Disarankan)</option>
+                <option value="satu" ${s.backup_mode === 'satu' ? 'selected' : ''}>Satu Berkas Terbaru (Backup_Kasir_Terbaru)</option>
                 <option value="harian" ${s.backup_mode === 'harian' ? 'selected' : ''}>Salinan Harian Bertanggal</option>
                 <option value="mati" ${s.backup_mode === 'mati' ? 'selected' : ''}>Nonaktif</option>
               </select>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-success" onclick="App.bukaSpreadsheet()">📊 Buka Spreadsheet ↗</button>
               <button type="button" class="btn btn-primary" onclick="App.cadangkanSekarang()">☁ Cadangkan Sekarang</button>
               <button type="button" class="btn" onclick="App.openGantiPinModal()">🔑 Ganti PIN Saya</button>
             </div>
@@ -1828,9 +2137,9 @@
             <div class="card-head"><div><h3>Status Sinkronisasi &amp; Ketahanan</h3><p>Telemetri koneksi REST API &amp; antrean mutasi lokal.</p></div></div>
             <div style="display:grid;gap:8px;font-size:13.5px;margin-bottom:14px;">
               <div style="display:flex;justify-content:space-between;"><span>Status Jaringan</span><b>${Store.isOnline ? '🟢 Online' : '🟠 Offline'}</b></div>
-              <div style="display:flex;justify-content:space-between;"><span>Mode Backend</span><b>${Store.isDemoMode ? 'Sandbox Lokal (GAS_URL kosong)' : 'Google Apps Script REST API'}</b></div>
+              <div style="display:flex;justify-content:space-between;"><span>Mode Backend</span><b>${Store.isDemoMode ? 'Pratinjau Lokal' : 'Google Apps Script API'}</b></div>
               <div style="display:flex;justify-content:space-between;"><span>Antrean Offline</span><b class="tnum">${Store.queue.length} mutasi</b></div>
-              <div style="display:flex;justify-content:space-between;"><span>Respons Server Terakhir</span><b class="tnum">${Store.lastSyncMs || 0} ms</b></div>
+              <div style="display:flex;justify-content:space-between;"><span>Respons Server</span><b class="tnum">${Store.lastSyncMs || 0} ms</b></div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="btn" onclick="App.forceSync()">🔄 Sinkronkan Paksa</button>
@@ -1839,22 +2148,15 @@
           </div>
         </div>
 
-        <div class="table-card">
-          <div style="padding:14px 18px;border-bottom:1px solid var(--border-subtle);"><h3 style="font-size:16px;">Log Aktivitas Terbaru (Teredaksi Otomatis)</h3></div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Rincian</th></tr></thead>
-              <tbody>
-                ${(d.logAktivitas || []).slice(0, 50).map(l => `
-                  <tr>
-                    <td style="white-space:nowrap;">${fmtDateTime(l.Waktu)}</td>
-                    <td class="fw-600">${esc(l.Pengguna)}</td>
-                    <td><span class="badge badge-neutral">${esc(l.Aksi)}</span></td>
-                    <td><small style="font-family:var(--font-mono);word-break:break-all;">${esc(l.Data)}</small></td>
-                  </tr>
-                `).join('') || '<tr><td colspan="4" class="text-center text-muted">Belum ada log aktivitas.</td></tr>'}
-              </tbody>
-            </table>
+        <div class="card" style="padding:0;overflow:hidden;">
+          <div style="padding:14px 18px;border-bottom:1px solid var(--border-subtle);"><h3 style="font-size:16px;">Log Aktivitas Terbaru</h3></div>
+          <div style="padding:12px;display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;">
+            ${(d.logAktivitas || []).slice(0, 40).map(l => `
+              <div style="padding:8px 12px;border:1px solid var(--border-subtle);border-radius:8px;font-size:12.5px;">
+                <div class="m-card-row"><b>${esc(l.Pengguna)}</b><span class="badge badge-neutral">${esc(l.Aksi)}</span></div>
+                <div class="text-muted" style="margin-top:2px;">${fmtDateTime(l.Waktu)} • <span style="font-family:var(--font-mono);word-break:break-all;">${esc(l.Data)}</span></div>
+              </div>
+            `).join('') || '<p class="text-center text-muted">Belum ada log aktivitas.</p>'}
           </div>
         </div>
       ` : ''}
@@ -1862,7 +2164,7 @@
   }
 
   // ========================================================================
-  // VIEW 13: PUSAT OPERASIONAL MOBILE ("Lainnya" — screen (07).png)
+  // VIEW 13: PUSAT OPERASIONAL MOBILE ("Lainnya")
   // ========================================================================
   function viewPusatOperasional() {
     const u = Store.session.user;
@@ -1875,12 +2177,13 @@
         ${items.map(m => `
           <button type="button" class="ops-card" onclick="App.navigateTo('${m.id}')">
             <span class="kpi-icon">${m.icon}</span>
-            <b style="font-size:15px;">${esc(m.label)}</b>
-            <small class="text-primary-blue fw-600">Buka Modul &rarr;</small>
+            <b style="font-size:14.5px;">${esc(m.label)}</b>
+            <small class="text-primary-blue fw-600">Buka &rarr;</small>
           </button>
         `).join('')}
       </div>
       <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+        ${isAdmin() ? `<button type="button" class="btn btn-success btn-block" onclick="App.bukaSpreadsheet()">📊 Buka Google Spreadsheet ↗</button>` : ''}
         <button type="button" class="btn btn-block" onclick="App.forceSync()">🔄 Sinkronkan Database Google Sheets</button>
         <button type="button" class="btn btn-block" onclick="App.cetakTesStruk()">🖨 Tes Kertas Thermal Struk (58mm/80mm)</button>
         <button type="button" class="btn btn-danger btn-block" onclick="App.logout()">⎋ Keluar / Ganti Akun Kasir</button>
@@ -1889,7 +2192,7 @@
   }
 
   // ========================================================================
-  // AKSI INTERAKTIF KASIR POS, CHECKOUT & NOTA STRUK
+  // AKSI KASIR POS (Termasuk Stepper Kurang & Tambah Langsung di Katalog!)
   // ========================================================================
   function selectProdUnit(barangId, unitIdx) {
     const b = (Store.data.barang || []).find(x => x.ID === barangId);
@@ -1900,28 +2203,50 @@
   }
 
   function addBarangToCart(barangId) {
+    stepBarangCard(barangId, 1);
+  }
+
+  function stepBarangCard(barangId, delta) {
     const b = (Store.data.barang || []).find(x => x.ID === barangId);
     if (!b) return;
     const units = getUnitsForBarang(b);
     const chosen = UI.selectedUnitByBarang[b.ID] || units[0];
     const bill = getActiveBill();
 
-    const existing = bill.items.find(it => it.BarangID === b.ID && it.Satuan === chosen.satuan);
-    if (existing) {
-      existing.Qty = Number((toNum(existing.Qty) + 1).toFixed(4));
-    } else {
+    const idx = bill.items.findIndex(it => it.BarangID === b.ID && it.Satuan === chosen.satuan);
+    if (idx > -1) {
+      const next = Number((toNum(bill.items[idx].Qty) + delta).toFixed(4));
+      if (next <= 0) bill.items.splice(idx, 1);
+      else bill.items[idx].Qty = next;
+    } else if (delta > 0) {
       bill.items.push({
         BarangID: b.ID,
         Nama: b.Nama,
         Satuan: chosen.satuan,
         Isi: chosen.isi,
         HargaSatuan: chosen.harga,
-        Qty: 1,
+        Qty: delta,
         Diskon: 0
       });
     }
     Store.saveBills();
     renderCurrentView();
+  }
+
+  function openBillSwitcherModal() {
+    openModal('Pilih Bill Paralel Aktif', `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${Store.bills.map((bl, idx) => {
+          const t = calcBillTotals(bl);
+          return `
+            <button type="button" class="btn ${idx === Store.activeBillIndex ? 'btn-primary' : ''}" style="justify-content:space-between;height:48px;" onclick="App.switchBill(${idx});App.closeModal();">
+              <span>${esc(bl.label)} — ${esc(bl.pelanggan)} (${bl.items.length} item)</span>
+              <b class="tnum">${rp(t.total)}</b>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `, `<button type="button" class="btn" onclick="App.closeModal()">Tutup</button>`);
   }
 
   function stepCartQty(idx, delta) {
@@ -1970,7 +2295,7 @@
     const bill = getActiveBill();
     bill.pelanggan = nama;
     const plg = (Store.data.pelanggan || []).find(p => p.Nama === nama);
-    bill.waPelanggan = plg ? (plg.WhatsApp || '') : '';
+    bill.waPelanggan = plg ? String(plg.WhatsApp || '') : '';
     Store.saveBills();
   }
 
@@ -1979,7 +2304,7 @@
     Store.bills.push(Store.newEmptyBill('Bill ' + nextNum));
     Store.activeBillIndex = Store.bills.length - 1;
     Store.saveBills();
-    toast('Bill paralel baru siap digunakan. Bill sebelumnya tetap tersimpan.', 'info');
+    toast('Bill ' + nextNum + ' dibuat. Bill sebelumnya aman ditahan.', 'info');
     renderCurrentView();
   }
 
@@ -1990,7 +2315,6 @@
   }
 
   function clearActiveBill() {
-    const bill = getActiveBill();
     if (Store.bills.length > 1) {
       Store.bills.splice(Store.activeBillIndex, 1);
       Store.activeBillIndex = Math.max(0, Store.activeBillIndex - 1);
@@ -2006,7 +2330,6 @@
     if (!bill.items.length) return;
     const totals = calcBillTotals(bill);
 
-    // Cek apakah menyebabkan stok menjadi minus (PRD 5.3)
     const minusItems = [];
     bill.items.forEach(it => {
       const b = (Store.data.barang || []).find(x => x.ID === it.BarangID);
@@ -2022,16 +2345,16 @@
 
     openModal('Pembayaran Kasir — ' + bill.label, `
       ${minusItems.length > 0 ? `
-        <div style="padding:10px 12px;border-radius:var(--r-md);background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning);margin-bottom:14px;font-size:13px;">
+        <div style="padding:10px 12px;border-radius:10px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning);margin-bottom:14px;font-size:13px;">
           <b>⚠ Perhatian: Stok Menjadi Minus!</b><br>
           ${minusItems.map(esc).join('<br>')}
-          <div style="margin-top:6px;"><label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="chk-konfirmasi-minus"> Saya konfirmasi tetap lanjutkan penjualan ini</label></div>
+          <div style="margin-top:6px;"><label style="display:flex;align-items:center;gap:6px;font-weight:700;cursor:pointer;"><input type="checkbox" id="chk-konfirmasi-minus"> Saya konfirmasi tetap lanjutkan penjualan</label></div>
         </div>
       ` : ''}
 
-      <div style="padding:14px;border-radius:var(--r-lg);background:var(--primary-soft);border:1px solid var(--primary-border);display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-        <div><div style="font-size:12px;color:var(--text-secondary);">Total Tagihan (${esc(bill.pelanggan)})</div><div class="fw-700 tnum text-primary-blue" style="font-size:26px;">${rp(totals.total)}</div></div>
-        <span class="badge badge-info">${bill.items.length} Baris</span>
+      <div style="padding:14px;border-radius:12px;background:var(--primary-soft);border:1px solid var(--primary-border);display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div><div style="font-size:12px;color:var(--text-secondary);">Total Tagihan (${esc(bill.pelanggan)})</div><div class="fw-700 tnum text-primary-blue" style="font-size:25px;">${rp(totals.total)}</div></div>
+        <span class="badge badge-info">${bill.items.length} Item</span>
       </div>
 
       <div class="form-row">
@@ -2047,13 +2370,13 @@
         </div>
         <div class="form-group">
           <label id="lbl-co-bayar">Nominal Diterima (Rp)</label>
-          <input id="co-bayar" type="number" min="0" class="input tnum fw-700" value="${totals.total}" oninput="App.updateCheckoutKembalian(${totals.total})">
+          <input id="co-bayar" type="text" inputmode="numeric" data-rupiah="1" class="input tnum fw-700" value="${fmtRibuan(totals.total)}" oninput="App.updateCheckoutKembalian(${totals.total})">
         </div>
       </div>
 
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
         <button type="button" class="btn btn-sm" onclick="App.setQuickCash(${totals.total}, ${totals.total})">Uang Pas</button>
-        <button type="button" class="btn btn-sm" onclick="App.setQuickCash(0, ${totals.total})">Rp 0 (Full Tempo)</button>
+        <button type="button" class="btn btn-sm" onclick="App.setQuickCash(0, ${totals.total})">Rp 0 (Tempo)</button>
         <button type="button" class="btn btn-sm" onclick="App.setQuickCash(${Math.ceil(totals.total / 50000) * 50000}, ${totals.total})">${rp(Math.ceil(totals.total / 50000) * 50000)}</button>
         <button type="button" class="btn btn-sm" onclick="App.setQuickCash(${Math.ceil(totals.total / 100000) * 100000}, ${totals.total})">${rp(Math.ceil(totals.total / 100000) * 100000)}</button>
       </div>
@@ -2063,18 +2386,18 @@
         <input id="co-tempo-tgl" type="date" class="input" value="${in30}">
       </div>
 
-      <div id="co-kembali-box" style="padding:10px 14px;border-radius:var(--r-md);background:var(--bg-elevated);display:flex;justify-content:space-between;margin-bottom:12px;">
+      <div id="co-kembali-box" style="padding:10px 14px;border-radius:10px;background:var(--bg-elevated);display:flex;justify-content:space-between;margin-bottom:12px;">
         <span>Kembalian</span><b id="co-kembali-val" class="tnum text-success">Rp 0</b>
       </div>
 
       <div class="form-group">
-        <label>Catatan Nota / Alamat Pengiriman (Opsional)</label>
-        <input id="co-catatan" class="input" placeholder="Misal: Kirim sore pakai Elf ke proyek..." value="${esc(bill.catatan || '')}">
+        <label>Catatan Nota / Pengiriman (Opsional)</label>
+        <input id="co-catatan" class="input" placeholder="Misal: Kirim sore ke proyek..." value="${esc(bill.catatan || '')}">
       </div>
 
       <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
         <input type="checkbox" id="co-titipan" style="width:17px;height:17px;accent-color:var(--primary);">
-        <span>Tandai sebagai <b>Barang Titipan Pelanggan</b> (belum dibawa sekarang)</span>
+        <span>Tandai sebagai <b>Barang Titipan Pelanggan</b></span>
       </label>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
@@ -2087,13 +2410,12 @@
     $('co-tempo-wrap').hidden = m !== 'Piutang';
     const bill = getActiveBill();
     const totals = calcBillTotals(bill);
-    if (m === 'Piutang') $('co-bayar').value = 0;
-    else $('co-bayar').value = totals.total;
+    $('co-bayar').value = m === 'Piutang' ? '0' : fmtRibuan(totals.total);
     updateCheckoutKembalian(totals.total);
   }
 
   function setQuickCash(val, total) {
-    $('co-bayar').value = val;
+    $('co-bayar').value = val === 0 ? '0' : fmtRibuan(val);
     if (val < total) {
       $('co-metode').value = 'Piutang';
       $('co-tempo-wrap').hidden = false;
@@ -2137,48 +2459,32 @@
     const clientId = 'CLI-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
     const payload = {
-      No: noNota,
-      Tanggal: now,
-      ClientID: clientId,
-      Pelanggan: bill.pelanggan,
-      waPelanggan: bill.waPelanggan,
+      No: noNota, Tanggal: now, ClientID: clientId,
+      Pelanggan: bill.pelanggan, waPelanggan: bill.waPelanggan,
       items: bill.items.map(it => Object.assign({}, it, {
         Subtotal: Math.max(0, Math.round(toNum(it.Qty) * toNum(it.HargaSatuan) - toNum(it.Diskon)))
       })),
-      Diskon: totals.diskon,
-      PPNPersen: totals.ppnPersen,
-      Ongkir: totals.ongkir,
-      Metode: metode,
-      Bayar: bayar,
+      Diskon: totals.diskon, PPNPersen: totals.ppnPersen, Ongkir: totals.ongkir,
+      Metode: metode, Bayar: bayar,
       TempoTanggal: metode === 'Piutang' ? ($('co-tempo-tgl').value || todayStr()) : '',
       Catatan: $('co-catatan').value.trim(),
       isTitipan: $('co-titipan').checked
     };
 
     const txLocal = {
-      No: noNota,
-      Tanggal: now,
-      Pelanggan: payload.Pelanggan,
-      Subtotal: totals.subtotal,
-      Diskon: totals.diskon,
-      Total: totals.total,
-      Bayar: bayar,
-      Kembalian: Math.max(0, bayar - totals.total),
-      Metode: metode,
+      No: noNota, Tanggal: now, Pelanggan: payload.Pelanggan,
+      Subtotal: totals.subtotal, Diskon: totals.diskon, Total: totals.total,
+      Bayar: bayar, Kembalian: Math.max(0, bayar - totals.total), Metode: metode,
       Kasir: Store.session.user.Nama,
       Status: (metode === 'Piutang' && bayar < totals.total) ? 'Piutang' : 'Selesai',
-      Catatan: payload.Catatan,
-      ClientID: clientId,
+      Catatan: payload.Catatan, ClientID: clientId,
       Shift: $('topbar-shift').textContent.indexOf('Sore') > -1 ? 'Sore' : 'Pagi',
-      TempoTanggal: payload.TempoTanggal,
-      Ongkir: totals.ongkir,
-      PPNPersen: totals.ppnPersen,
-      PPN: totals.ppn,
-      qrToken: noNota + '.LOCALQR'
+      TempoTanggal: payload.TempoTanggal, Ongkir: totals.ongkir,
+      PPNPersen: totals.ppnPersen, PPN: totals.ppn, qrToken: noNota + '.LOCALQR'
     };
 
-    // Optimistic UI 0ms: langsung potong stok lokal, simpan transaksi, bersihkan bill & tampilkan nota!
     closeModal();
+    UI.mobileCartOpen = false;
     clearActiveBill();
 
     const res = await Store.enqueueOrSend('transaksi.simpan', payload, (snap) => {
@@ -2206,7 +2512,6 @@
     });
 
     if (res && res.data && res.data.transaksi) {
-      // Perbarui nomor nota & token HMAC QR resmi dari server bila online
       const srvTx = res.data.transaksi;
       const idx = (Store.data.transaksi || []).findIndex(t => t.ClientID === clientId);
       if (idx > -1) {
@@ -2221,7 +2526,6 @@
     renderCurrentView();
   }
 
-  // Modal Detail Transaksi & Cetak/Bagikan Struk (PRD 5.4 & 5.5)
   function openReceiptModal(noTx) {
     const d = Store.data;
     const tx = (d.transaksi || []).find(t => String(t.No) === String(noTx));
@@ -2232,18 +2536,18 @@
     const previewHtml = Printer.renderPreviewHtml(strukData, prefs);
 
     const plg = (d.pelanggan || []).find(p => p.Nama === tx.Pelanggan);
-    const waDefault = plg ? plg.WhatsApp : '';
+    const waDefault = plg ? String(plg.WhatsApp || '') : '';
 
-    openModal('Nota Transaksi #' + tx.No, `
+    openModal('Nota #' + tx.No, `
       <div class="thermal-preview-stage" style="margin-bottom:14px;">${previewHtml}</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;">
-        <button type="button" class="btn btn-primary" onclick="App.doReceiptAction('print', '${esc(tx.No)}')">🖨 Cetak Struk (${prefs.kertas}mm)</button>
-        <button type="button" class="btn btn-success" onclick="App.doReceiptAction('wa_png', '${esc(tx.No)}', '${esc(waDefault)}')">📲 Bagikan PNG WhatsApp</button>
-        <button type="button" class="btn" onclick="App.doReceiptAction('png', '${esc(tx.No)}')">⬇ Unduh Gambar PNG</button>
-        <button type="button" class="btn" onclick="App.doReceiptAction('bt', '${esc(tx.No)}')">🔵 Bluetooth ESC/POS</button>
-        <button type="button" class="btn" onclick="App.doReceiptAction('rawbt', '${esc(tx.No)}')">🤖 RawBT Android</button>
-        <button type="button" class="btn" onclick="App.openFonnteNotaModal('${esc(tx.No)}', '${esc(waDefault)}')">⚡ Kirim WA Otomatis</button>
-        <button type="button" class="btn" onclick="App.cetakSuratJalan('${esc(tx.No)}')">📄 Surat Jalan Ber-QR</button>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;">
+        <button type="button" class="btn btn-primary" onclick="App.doReceiptAction('print', '${esc(tx.No)}')">🖨 Cetak (${prefs.kertas}mm)</button>
+        <button type="button" class="btn btn-success" onclick="App.doReceiptAction('wa_png', '${esc(tx.No)}', '${esc(waDefault)}')">📲 Bagikan WA PNG</button>
+        <button type="button" class="btn" onclick="App.doReceiptAction('png', '${esc(tx.No)}')">⬇ Unduh PNG</button>
+        <button type="button" class="btn" onclick="App.doReceiptAction('bt', '${esc(tx.No)}')">🔵 Bluetooth</button>
+        <button type="button" class="btn" onclick="App.doReceiptAction('rawbt', '${esc(tx.No)}')">🤖 RawBT</button>
+        <button type="button" class="btn" onclick="App.openFonnteNotaModal('${esc(tx.No)}', '${esc(waDefault)}')">⚡ WA Fonnte</button>
+        <button type="button" class="btn" onclick="App.cetakSuratJalan('${esc(tx.No)}')">📄 Surat Jalan QR</button>
       </div>
     `, `<button type="button" class="btn" onclick="App.closeModal()">Tutup</button>`, true);
   }
@@ -2276,7 +2580,7 @@
   function openFonnteNotaModal(noTx, waDefault) {
     openModal('Kirim Nota Otomatis via Fonnte WA', `
       <div class="form-group">
-        <label>Nomor WhatsApp Pelanggan (pisahkan koma jika lebih dari satu)</label>
+        <label>Nomor WhatsApp Pelanggan</label>
         <input id="inp-wa-otomatis" class="input" placeholder="0812..." value="${esc(waDefault || '')}">
       </div>
     `, `
@@ -2300,7 +2604,7 @@
       toast('Nota berhasil dikirim otomatis via Fonnte!', 'success');
       closeModal();
     } else {
-      toast((res && res.pesan) || 'Gagal kirim WA. Pastikan Token Fonnte sudah diisi di Pengaturan.', 'danger');
+      toast((res && res.pesan) || 'Gagal kirim WA. Pastikan Token Fonnte aktif.', 'danger');
     }
   }
 
@@ -2310,33 +2614,29 @@
     const s = Store.data.pengaturan || {};
     if (!tx) return;
     Printer.printDokumenResmi({
-      tokoNama: s.toko_nama,
-      tokoAlamat: s.toko_alamat,
-      tokoWa: s.toko_wa,
-      judul: 'SURAT JALAN & FAKTUR MATERIAL',
-      nomor: tx.No,
-      tanggal: fmtDateTime(tx.Tanggal),
-      subjek: tx.Pelanggan,
-      keterangan: details.map(d => `${d.Nama} (${d.Qty} ${d.Satuan})`).join(', '),
-      nominal: tx.Total,
-      metode: tx.Metode + ' • ' + tx.Status,
-      qrToken: tx.qrToken || tx.No,
-      oleh: tx.Kasir
+      tokoNama: s.toko_nama, tokoAlamat: s.toko_alamat, tokoWa: s.toko_wa,
+      judul: 'SURAT JALAN & FAKTUR MATERIAL', nomor: tx.No, tanggal: fmtDateTime(tx.Tanggal),
+      subjek: tx.Pelanggan, keterangan: details.map(d => `${d.Nama} (${d.Qty} ${d.Satuan})`).join(', '),
+      nominal: tx.Total, metode: tx.Metode + ' • ' + tx.Status, qrToken: tx.qrToken || tx.No, oleh: tx.Kasir
     });
   }
 
   // ========================================================================
-  // MODAL CRUD BARANG (Multi-Satuan, Markup %, Salin Barang & Foto Kamera)
+  // MODAL CRUD BARANG: Kapital Otomatis, SKU Inisial, Kelola Kategori/Satuan/Lokasi,
+  //                    Titik Ribuan Otomatis, Foto Kamera HP + File + Hapus Foto!
   // ========================================================================
   let _tempKonversi = [];
   let _tempFotoUrl = '';
+  let _editingBarangId = '';
 
   function openBarangModal(id, isCopy) {
     const d = Store.data;
     const s = d.pengaturan || {};
     const src = id ? (d.barang || []).find(b => b.ID === id) : null;
+    _editingBarangId = (src && !isCopy) ? src.ID : '';
     _tempKonversi = src ? parseJsonList(src.Konversi, []) : [];
-    _tempFotoUrl = (src && !isCopy) ? (src.Foto || '') : '';
+    _tempFotoUrl = (src && !isCopy) ? String(src.Foto || '') : '';
+    UI.skuManualEdited = !!(src && !isCopy);
 
     const kategoris = parseJsonList(s.opsi_kategori, []);
     const satuans = parseJsonList(s.opsi_satuan, []);
@@ -2345,54 +2645,97 @@
     const beli = src ? toNum(src.HargaBeli) : 0;
     const jual = src ? toNum(src.HargaJual) : 0;
     const pct = beli > 0 ? (((jual - beli) / beli) * 100).toFixed(1) : '15';
+    const initNama = src ? capitalizeWords(isCopy ? src.Nama + ' Varian' : src.Nama) : '';
+    const initKode = (src && !isCopy) ? src.Kode : (initNama ? generateSkuFromName(initNama, '') : '');
 
     openModal(isCopy ? 'Salin Barang (Varian Baru)' : (src ? 'Ubah Data Barang' : 'Tambah Barang Baru'), `
-      <form id="form-barang" onsubmit="App.submitBarangForm(event, '${src && !isCopy ? esc(src.ID) : ''}')">
+      <form id="form-barang" onsubmit="App.submitBarangForm(event, '${esc(_editingBarangId)}')">
         <div class="form-row">
-          <div class="form-group"><label>Nama Barang / Material *</label><input id="brg-nama" class="input" required value="${esc(src ? (isCopy ? src.Nama + ' (Varian)' : src.Nama) : '')}"></div>
-          <div class="form-group"><label>Kode SKU</label><input id="brg-kode" class="input" value="${esc(src && !isCopy ? src.Kode : 'SKU-' + Math.floor(1000 + Math.random() * 9000))}"></div>
+          <div class="form-group">
+            <label>Nama Barang / Material * <small class="text-muted">(Otomatis Kapital)</small></label>
+            <input id="brg-nama" class="input" required placeholder="Contoh: Semen Gresik 50kg" value="${esc(initNama)}" oninput="App.onBarangNamaInput(this)">
+          </div>
+          <div class="form-group">
+            <div class="label-with-tools">
+              <label style="margin:0;">Kode SKU (Inisial)</label>
+              <button type="button" class="mini-tool-btn" onclick="App.regenerateSkuManual()" title="Buat ulang SKU dari inisial nama">↻ Auto Inisial</button>
+            </div>
+            <input id="brg-kode" class="input" style="font-family:var(--font-mono);" placeholder="SG001" value="${esc(initKode)}" oninput="App.onSkuManualInput()">
+          </div>
         </div>
+
         <div class="form-row-3">
           <div class="form-group">
-            <label>Kategori</label>
+            <div class="label-with-tools">
+              <label style="margin:0;">Kategori</label>
+              <div class="mini-tool-group">
+                <button type="button" class="mini-tool-btn" title="Tambah Kategori" onclick="App.quickOpsiModal('opsi_kategori', 'brg-kat', 'add')">+</button>
+                <button type="button" class="mini-tool-btn" title="Edit Kategori Terpilih" onclick="App.quickOpsiModal('opsi_kategori', 'brg-kat', 'rename')">✎</button>
+                <button type="button" class="mini-tool-btn danger" title="Hapus Kategori Terpilih" onclick="App.quickOpsiModal('opsi_kategori', 'brg-kat', 'delete')">🗑</button>
+              </div>
+            </div>
             <select id="brg-kat" class="input">${kategoris.map(k => `<option value="${esc(k)}" ${src && src.Kategori === k ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>
           </div>
+
           <div class="form-group">
-            <label>Satuan Dasar</label>
+            <div class="label-with-tools">
+              <label style="margin:0;">Satuan Dasar</label>
+              <div class="mini-tool-group">
+                <button type="button" class="mini-tool-btn" title="Tambah Satuan" onclick="App.quickOpsiModal('opsi_satuan', 'brg-sat', 'add')">+</button>
+                <button type="button" class="mini-tool-btn" title="Edit Satuan Terpilih" onclick="App.quickOpsiModal('opsi_satuan', 'brg-sat', 'rename')">✎</button>
+                <button type="button" class="mini-tool-btn danger" title="Hapus Satuan Terpilih" onclick="App.quickOpsiModal('opsi_satuan', 'brg-sat', 'delete')">🗑</button>
+              </div>
+            </div>
             <select id="brg-sat" class="input">${satuans.map(st => `<option value="${esc(st)}" ${src && src.Satuan === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}</select>
           </div>
+
           <div class="form-group">
-            <label>Lokasi Rak / Gudang</label>
-            <select id="brg-lok" class="input"><option value="">- Pilih -</option>${lokasis.map(l => `<option value="${esc(l)}" ${src && src.Lokasi === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+            <div class="label-with-tools">
+              <label style="margin:0;">Lokasi Rak / Gudang</label>
+              <div class="mini-tool-group">
+                <button type="button" class="mini-tool-btn" title="Tambah Lokasi" onclick="App.quickOpsiModal('opsi_lokasi', 'brg-lok', 'add')">+</button>
+                <button type="button" class="mini-tool-btn" title="Edit Lokasi Terpilih" onclick="App.quickOpsiModal('opsi_lokasi', 'brg-lok', 'rename')">✎</button>
+                <button type="button" class="mini-tool-btn danger" title="Hapus Lokasi Terpilih" onclick="App.quickOpsiModal('opsi_lokasi', 'brg-lok', 'delete')">🗑</button>
+              </div>
+            </div>
+            <select id="brg-lok" class="input"><option value="">- Tanpa Lokasi -</option>${lokasis.map(l => `<option value="${esc(l)}" ${src && src.Lokasi === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
           </div>
         </div>
 
         <div class="form-row-3">
-          <div class="form-group"><label>Harga Beli / Modal (Rp)</label><input id="brg-beli" type="number" min="0" class="input tnum" value="${beli}" oninput="App.syncMarkupFromHarga()"></div>
+          <div class="form-group"><label>Harga Beli / Modal (Rp)</label><input id="brg-beli" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" placeholder="0" value="${beli ? fmtRibuan(beli) : ''}" oninput="App.syncMarkupFromHarga()"></div>
           <div class="form-group"><label>Markup Keuntungan (%)</label><input id="brg-markup" type="number" step="0.1" class="input tnum" value="${pct}" oninput="App.hitungHargaDariMarkup()"></div>
-          <div class="form-group"><label>Harga Jual Dasar (Rp) *</label><input id="brg-jual" type="number" min="0" class="input tnum fw-700" required value="${jual}" oninput="App.syncMarkupFromHarga()"></div>
+          <div class="form-group"><label>Harga Jual Dasar (Rp) *</label><input id="brg-jual" type="text" inputmode="numeric" data-rupiah="1" class="input tnum fw-700" required placeholder="0" value="${jual ? fmtRibuan(jual) : ''}" oninput="App.syncMarkupFromHarga()"></div>
         </div>
 
         <div class="form-row-3">
-          <div class="form-group"><label>Stok Fisik (Satuan Dasar)</label><input id="brg-stok" type="number" step="any" class="input tnum" value="${src ? toNum(src.Stok) : 0}"></div>
-          <div class="form-group"><label>Batas Stok Minimum</label><input id="brg-min" type="number" step="any" class="input tnum" value="${src ? toNum(src.StokMin) : 10}"></div>
+          <div class="form-group"><label>Stok Fisik</label><input id="brg-stok" type="number" step="any" class="input tnum" value="${src ? toNum(src.Stok) : 0}"></div>
+          <div class="form-group"><label>Batas Stok Minimum</label><input id="brg-min" type="number" step="any" class="input tnum" value="${src ? toNum(src.StokMin) : 0}"></div>
           <div class="form-group"><label>Barcode EAN / Scanner</label><input id="brg-barcode" class="input" value="${esc(src && !isCopy ? (src.Barcode || '') : '')}"></div>
         </div>
 
-        <!-- Multi Satuan Bertingkat (PRD 5.2) -->
-        <div style="padding:12px;border:1px solid var(--border-color);border-radius:var(--r-md);background:var(--bg-elevated);margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div><b>Multi-Satuan Bertingkat (Konversi)</b><div class="text-muted" style="font-size:12px;">Contoh: Paku dasar Kg &rarr; tambah Kotak (isi 25, harga 485000), Ons (isi 0.1, harga 2500)</div></div>
+        <!-- Multi Satuan Bertingkat -->
+        <div style="padding:12px;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-elevated);margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+            <div><b>Multi-Satuan Bertingkat (Konversi)</b><div class="text-muted" style="font-size:12px;">Contoh: Dasar Kg &rarr; tambah Kotak (isi 25, harga 485.000)</div></div>
             <button type="button" class="btn btn-sm" onclick="App.addKonversiRow()">+ Satuan Jual</button>
           </div>
           <div id="konversi-rows"></div>
         </div>
 
-        <!-- Foto Barang Opsional (Berkas / Kamera Ponsel) -->
-        <div class="form-group">
-          <label>Foto Barang (Opsional — dari Berkas atau Kamera)</label>
-          <input type="file" accept="image/*" capture="environment" class="input" onchange="App.handleFotoBarangFile(event)">
-          <div id="foto-preview-box" style="margin-top:6px;">${_tempFotoUrl ? `<img src="${esc(_tempFotoUrl)}" alt="Foto" style="height:64px;border-radius:8px;">` : ''}</div>
+        <!-- Foto Barang: Kamera HP, Pilih dari File/Galeri & Tombol Hapus Foto! -->
+        <div class="form-group" style="margin-bottom:0;">
+          <label>Foto Barang (Opsional)</label>
+          <input id="inp-foto-kamera" type="file" accept="image/*" capture="environment" hidden onchange="App.handleFotoBarangFile(event)">
+          <input id="inp-foto-galeri" type="file" accept="image/*" hidden onchange="App.handleFotoBarangFile(event)">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('inp-foto-kamera').click()">📷 Ambil Kamera HP</button>
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('inp-foto-galeri').click()">📁 Pilih dari File / Galeri</button>
+            <button type="button" id="btn-hapus-foto-brg" class="btn btn-danger btn-sm" ${!_tempFotoUrl ? 'hidden' : ''} onclick="App.hapusFotoBarangModal()">🗑 Hapus Foto</button>
+          </div>
+          <div id="foto-preview-box" style="margin-top:8px;">
+            ${_tempFotoUrl ? `<img src="${esc(_tempFotoUrl)}" alt="Foto Barang" style="height:72px;border-radius:10px;border:1px solid var(--border-color);">` : '<small class="text-muted">Belum ada foto dipilih.</small>'}
+          </div>
         </div>
       </form>
     `, `
@@ -2403,6 +2746,88 @@
     renderKonversiRows();
   }
 
+  function onBarangNamaInput(inp) {
+    const start = inp.selectionStart;
+    const end = inp.selectionEnd;
+    const cap = capitalizeWords(inp.value);
+    if (inp.value !== cap) {
+      inp.value = cap;
+      try { inp.setSelectionRange(start, end); } catch (e) {}
+    }
+    if (!UI.skuManualEdited && $('brg-kode')) {
+      $('brg-kode').value = generateSkuFromName(cap, _editingBarangId);
+    }
+  }
+
+  function onSkuManualInput() {
+    UI.skuManualEdited = true;
+  }
+
+  function regenerateSkuManual() {
+    const nama = $('brg-nama') ? $('brg-nama').value : '';
+    if (!nama.trim()) { toast('Ketik Nama Barang terlebih dahulu.', 'warning'); return; }
+    $('brg-kode').value = generateSkuFromName(nama, _editingBarangId);
+    UI.skuManualEdited = false;
+  }
+
+  // Kelola Kategori, Satuan & Lokasi langsung di dalam Modal Barang (Tambah, Edit, Hapus)
+  async function quickOpsiModal(jenisKey, selectId, mode) {
+    const sel = $(selectId);
+    if (!sel) return;
+    const labelMap = { opsi_kategori: 'Kategori', opsi_satuan: 'Satuan', opsi_lokasi: 'Lokasi Rak/Gudang' };
+    const namaLabel = labelMap[jenisKey] || 'Pilihan';
+    const currentVal = sel.value;
+    let list = parseJsonList((Store.data.pengaturan || {})[jenisKey], []);
+
+    if (mode === 'add') {
+      const baruRaw = prompt('Tambah ' + namaLabel + ' baru:', '');
+      if (!baruRaw || !baruRaw.trim()) return;
+      const baru = capitalizeWords(baruRaw.trim());
+      if (list.indexOf(baru) === -1) list.push(baru);
+      await Store.enqueueOrSend('pengaturan.opsi', { jenis: jenisKey, mode: 'add', nilai: baru }, (snap) => {
+        snap.pengaturan[jenisKey] = JSON.stringify(list);
+      });
+      rebuildModalSelectOptions(sel, list, baru, jenisKey === 'opsi_lokasi');
+      toast(namaLabel + ' "' + baru + '" ditambahkan.', 'success');
+    } else if (mode === 'rename') {
+      if (!currentVal) { toast('Pilih ' + namaLabel + ' yang ingin diubah terlebih dahulu.', 'warning'); return; }
+      const gantiRaw = prompt('Ubah nama ' + namaLabel + ' "' + currentVal + '" menjadi:', currentVal);
+      if (!gantiRaw || !gantiRaw.trim() || gantiRaw.trim() === currentVal) return;
+      const ganti = capitalizeWords(gantiRaw.trim());
+      list = list.map(x => x === currentVal ? ganti : x);
+      await Store.enqueueOrSend('pengaturan.opsi', { jenis: jenisKey, mode: 'rename', nilai: currentVal, nilaiBaru: ganti }, (snap) => {
+        snap.pengaturan[jenisKey] = JSON.stringify(list);
+        const colMap = { opsi_kategori: 'Kategori', opsi_satuan: 'Satuan', opsi_lokasi: 'Lokasi' };
+        const col = colMap[jenisKey];
+        if (col) (snap.barang || []).forEach(b => { if (b[col] === currentVal) b[col] = ganti; });
+      });
+      rebuildModalSelectOptions(sel, list, ganti, jenisKey === 'opsi_lokasi');
+      toast(namaLabel + ' diubah ke "' + ganti + '".', 'success');
+    } else if (mode === 'delete') {
+      if (!currentVal) { toast('Pilih ' + namaLabel + ' yang ingin dihapus.', 'warning'); return; }
+      if (!confirm('Hapus ' + namaLabel + ' "' + currentVal + '" dari daftar pilihan?')) return;
+      list = list.filter(x => x !== currentVal);
+      await Store.enqueueOrSend('pengaturan.opsi', { jenis: jenisKey, mode: 'delete', nilai: currentVal }, (snap) => {
+        snap.pengaturan[jenisKey] = JSON.stringify(list);
+      });
+      rebuildModalSelectOptions(sel, list, list[0] || '', jenisKey === 'opsi_lokasi');
+      toast(namaLabel + ' "' + currentVal + '" dihapus.', 'info');
+    }
+  }
+
+  function rebuildModalSelectOptions(sel, list, selectedVal, allowEmpty) {
+    const prefix = allowEmpty ? '<option value="">- Tanpa Lokasi -</option>' : '';
+    sel.innerHTML = prefix + list.map(x => `<option value="${esc(x)}" ${x === selectedVal ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  }
+
+  function hapusFotoBarangModal() {
+    _tempFotoUrl = '';
+    if ($('inp-foto-kamera')) $('inp-foto-kamera').value = '';
+    if ($('inp-foto-galeri')) $('inp-foto-galeri').value = '';
+    if ($('btn-hapus-foto-brg')) $('btn-hapus-foto-brg').hidden = true;
+    if ($('foto-preview-box')) $('foto-preview-box').innerHTML = '<small class="text-muted">Foto dihapus (klik Simpan Barang untuk menerapkan).</small>';
+  }
+
   function renderKonversiRows() {
     const box = $('konversi-rows');
     if (!box) return;
@@ -2411,11 +2836,11 @@
       return;
     }
     box.innerHTML = _tempKonversi.map((k, i) => `
-      <div style="display:grid;grid-template-columns:1.2fr 0.8fr 1fr auto;gap:8px;margin-bottom:6px;align-items:center;">
-        <input class="input" style="min-height:36px;" placeholder="Nama Satuan (mis. Dus)" value="${esc(k.satuan)}" oninput="App.editKonv(${i}, 'satuan', this.value)">
-        <input type="number" step="any" class="input tnum" style="min-height:36px;" placeholder="Isi thd dasar" value="${k.isi}" oninput="App.editKonv(${i}, 'isi', this.value)">
-        <input type="number" class="input tnum" style="min-height:36px;" placeholder="Harga Jual" value="${k.harga}" oninput="App.editKonv(${i}, 'harga', this.value)">
-        <button type="button" class="btn btn-danger btn-sm" onclick="App.removeKonv(${i})">✕</button>
+      <div style="display:grid;grid-template-columns:1.2fr 0.8fr 1.1fr auto;gap:8px;margin-bottom:6px;align-items:center;">
+        <input class="input" style="min-height:36px;" placeholder="Satuan (mis. Dus)" value="${esc(k.satuan)}" oninput="App.editKonv(${i}, 'satuan', this.value)">
+        <input type="number" step="any" class="input tnum" style="min-height:36px;" placeholder="Isi" value="${k.isi}" oninput="App.editKonv(${i}, 'isi', this.value)">
+        <input type="text" inputmode="numeric" data-rupiah="1" class="input tnum" style="min-height:36px;" placeholder="Harga Jual" value="${k.harga ? fmtRibuan(k.harga) : ''}" oninput="App.editKonv(${i}, 'harga', this.value)">
+        <button type="button" class="act-icon-btn danger" onclick="App.removeKonv(${i})">${ICONS.trash}</button>
       </div>
     `).join('');
   }
@@ -2427,7 +2852,7 @@
 
   function editKonv(i, key, val) {
     if (!_tempKonversi[i]) return;
-    _tempKonversi[i][key] = key === 'satuan' ? val : toNum(val);
+    _tempKonversi[i][key] = key === 'satuan' ? capitalizeWords(val) : toNum(val);
   }
 
   function removeKonv(i) {
@@ -2438,7 +2863,7 @@
   function hitungHargaDariMarkup() {
     const beli = toNum($('brg-beli').value);
     const pct = toNum($('brg-markup').value);
-    if (beli > 0) $('brg-jual').value = Math.round(beli * (1 + pct / 100));
+    if (beli > 0) $('brg-jual').value = fmtRibuan(Math.round(beli * (1 + pct / 100)));
   }
 
   function syncMarkupFromHarga() {
@@ -2455,14 +2880,15 @@
       const img = new Image();
       img.onload = async () => {
         const cv = document.createElement('canvas');
-        const maxSide = 480;
+        const maxSide = 520;
         const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         cv.width = Math.round(img.width * scale);
         cv.height = Math.round(img.height * scale);
         cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-        const compressed = cv.toDataURL('image/jpeg', 0.78);
+        const compressed = cv.toDataURL('image/jpeg', 0.8);
         _tempFotoUrl = compressed;
-        if ($('foto-preview-box')) $('foto-preview-box').innerHTML = `<img src="${compressed}" alt="Foto" style="height:64px;border-radius:8px;">`;
+        if ($('btn-hapus-foto-brg')) $('btn-hapus-foto-brg').hidden = false;
+        if ($('foto-preview-box')) $('foto-preview-box').innerHTML = `<img src="${compressed}" alt="Foto" style="height:72px;border-radius:10px;border:1px solid var(--border-color);">`;
         if (!Store.isDemoMode && Store.isOnline) {
           const up = await Store.callServer('barang.foto', { base64: compressed });
           if (up && up.data && up.data.url) _tempFotoUrl = up.data.url;
@@ -2476,11 +2902,14 @@
   async function submitBarangForm(ev, existingId) {
     ev.preventDefault();
     const id = existingId || ('BRG-' + Date.now());
+    const nama = capitalizeWords($('brg-nama').value.trim());
+    const kode = $('brg-kode').value.trim() || generateSkuFromName(nama, existingId);
     const cleanKonv = _tempKonversi.filter(k => String(k.satuan).trim() && toNum(k.isi) > 0);
+
     const row = {
       ID: id,
-      Nama: $('brg-nama').value.trim(),
-      Kode: $('brg-kode').value.trim(),
+      Nama: nama,
+      Kode: kode,
       Kategori: $('brg-kat').value,
       Satuan: $('brg-sat').value,
       Lokasi: $('brg-lok').value,
@@ -2500,7 +2929,7 @@
       if (idx > -1) snap.barang[idx] = row;
       else snap.barang.unshift(row);
     });
-    toast('Barang "' + row.Nama + '" berhasil disimpan!', 'success');
+    toast('Barang "' + row.Nama + '" (' + row.Kode + ') disimpan!', 'success');
     renderCurrentView();
   }
 
@@ -2516,16 +2945,16 @@
 
   function openBulkBarangModal() {
     const ids = Object.keys(UI.selectedBarangIds).filter(k => UI.selectedBarangIds[k]);
-    if (!ids.length) { toast('Centang minimal 1 barang di tabel terlebih dahulu.', 'warning'); return; }
+    if (!ids.length) { toast('Centang minimal 1 barang terlebih dahulu.', 'warning'); return; }
     const s = Store.data.pengaturan || {};
     const kategoris = parseJsonList(s.opsi_kategori, []);
     openModal(`Ubah Massal (${ids.length} Barang Terpilih)`, `
-      <div class="form-group"><label>Pindahkan ke Kategori (kosongkan jika tidak diubah)</label><select id="blk-kat" class="input"><option value="">-- Tetap --</option>${kategoris.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div>
-      <div class="form-group"><label>Set Harga Jual dari Markup Modal (%)</label><input id="blk-markup" type="number" step="0.1" class="input tnum" placeholder="Misal: 18 (berarti modal + 18%)"></div>
+      <div class="form-group"><label>Pindahkan ke Kategori</label><select id="blk-kat" class="input"><option value="">-- Tetap --</option>${kategoris.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div>
+      <div class="form-group"><label>Set Harga Jual dari Markup Modal (%)</label><input id="blk-markup" type="number" step="0.1" class="input tnum" placeholder="Misal: 18"></div>
       <div class="form-group"><label>Atau Naikkan/Turunkan Harga Jual Saat Ini (%)</label><input id="blk-naik" type="number" step="0.1" class="input tnum" placeholder="Misal: 5 atau -5"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitBulkBarang()">Terapkan ke ${ids.length} Barang</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitBulkBarang()">Terapkan</button>
     `);
   }
 
@@ -2550,12 +2979,12 @@
   }
 
   // ========================================================================
-  // MODAL OPERASIONAL LAINNYA (Pelanggan, Stok, Piutang, Tagihan, Armada, Setelan)
+  // MODAL OPERASIONAL LAINNYA (Semua Input Nominal Berformat Titik Ribuan!)
   // ========================================================================
   function openPelangganModal(id, fromPos) {
     const p = id ? (Store.data.pelanggan || []).find(x => x.ID === id) : null;
     openModal(p ? 'Ubah Pelanggan' : 'Tambah Pelanggan Baru', `
-      <div class="form-group"><label>Nama Lengkap / Nama Proyek *</label><input id="plg-nama" class="input" value="${esc(p ? p.Nama : '')}" required></div>
+      <div class="form-group"><label>Nama Lengkap / Proyek *</label><input id="plg-nama" class="input" value="${esc(p ? p.Nama : '')}" required></div>
       <div class="form-row">
         <div class="form-group"><label>Nomor WhatsApp</label><input id="plg-wa" class="input" placeholder="0812..." value="${esc(p ? p.WhatsApp : '')}"></div>
         <div class="form-group"><label>Tipe Pelanggan</label><select id="plg-tipe" class="input">${['Eceran','Kontraktor','Proyek','Toko Binaan'].map(t => `<option value="${t}" ${p && p.Tipe === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
@@ -2564,12 +2993,12 @@
       <div class="form-group"><label>Catatan</label><input id="plg-cat" class="input" value="${esc(p ? p.Catatan : '')}"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitPelanggan('${p ? esc(p.ID) : ''}', ${!!fromPos})">Simpan Pelanggan</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitPelanggan('${p ? esc(p.ID) : ''}', ${!!fromPos})">Simpan</button>
     `);
   }
 
   async function submitPelanggan(existingId, fromPos) {
-    const nama = $('plg-nama').value.trim();
+    const nama = capitalizeWords($('plg-nama').value.trim());
     if (!nama) { toast('Nama pelanggan wajib diisi.', 'warning'); return; }
     const row = {
       ID: existingId || ('PLG-' + Date.now()),
@@ -2590,6 +3019,16 @@
     renderCurrentView();
   }
 
+  async function hapusPelanggan(id) {
+    const p = (Store.data.pelanggan || []).find(x => x.ID === id);
+    if (!p || !confirm('Hapus pelanggan "' + p.Nama + '"?')) return;
+    await Store.enqueueOrSend('pelanggan.hapus', { ID: id }, (snap) => {
+      snap.pelanggan = (snap.pelanggan || []).filter(x => x.ID !== id);
+    });
+    toast('Pelanggan dihapus.', 'info');
+    renderCurrentView();
+  }
+
   function openStokMasukModal() {
     const d = Store.data;
     openModal('Catat Stok Masuk Gudang', `
@@ -2599,15 +3038,15 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label>Qty Masuk (Satuan Dasar) *</label><input id="sm-qty" type="number" step="any" min="0.01" class="input tnum" value="10"></div>
-        <div class="form-group"><label>Harga Beli per Satuan (Rp)</label><input id="sm-harga" type="number" min="0" class="input tnum" placeholder="Kosongkan = harga lama"></div>
+        <div class="form-group"><label>Harga Beli per Satuan (Rp)</label><input id="sm-harga" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" placeholder="Kosongkan = harga lama"></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>Supplier</label><input id="sm-sup" class="input" list="list-sup" placeholder="Nama Supplier"><datalist id="list-sup">${(d.supplier || []).map(s => `<option value="${esc(s.Nama)}">`).join('')}</datalist></div>
-        <div class="form-group"><label>Status Pembayaran Supplier</label><select id="sm-tipe" class="input"><option value="Lunas">Lunas</option><option value="Hutang">Hutang Supplier (Tempo)</option><option value="Konsinyasi">Barang Titipan / Konsinyasi</option></select></div>
+        <div class="form-group"><label>Status Pembayaran</label><select id="sm-tipe" class="input"><option value="Lunas">Lunas</option><option value="Hutang">Hutang Supplier (Tempo)</option><option value="Konsinyasi">Konsinyasi / Titipan</option></select></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>Jatuh Tempo (bila Hutang)</label><input id="sm-tempo" type="date" class="input"></div>
-        <div class="form-group"><label>No. Surat Jalan / Referensi</label><input id="sm-ref" class="input" placeholder="SJ-001"></div>
+        <div class="form-group"><label>No. Referensi</label><input id="sm-ref" class="input" placeholder="SJ-001"></div>
       </div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
@@ -2652,7 +3091,7 @@
   function openStokKeluarModal() {
     const d = Store.data;
     const alasans = parseJsonList((d.pengaturan || {}).opsi_alasan_keluar, ['Rusak / Pecah Gudang']);
-    openModal('Catat Stok Keluar (Non-Penjualan)', `
+    openModal('Catat Stok Keluar', `
       <div class="form-group"><label>Pilih Barang</label><select id="sk-brg" class="input">${(d.barang || []).map(b => `<option value="${esc(b.ID)}">${esc(b.Nama)} (Stok: ${b.Stok} ${esc(b.Satuan)})</option>`).join('')}</select></div>
       <div class="form-row">
         <div class="form-group"><label>Qty Keluar</label><input id="sk-qty" type="number" step="any" min="0.01" class="input tnum" value="1"></div>
@@ -2661,7 +3100,7 @@
       <div class="form-group"><label>Catatan</label><input id="sk-cat" class="input"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitStokKeluar()">Simpan Stok Keluar</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitStokKeluar()">Simpan</button>
     `);
   }
 
@@ -2687,30 +3126,28 @@
 
   function openOpnameModal() {
     const d = Store.data;
-    openModal('Input Stok Opname Fisik Gudang', `
-      <p class="text-muted" style="margin-top:0;">Isi stok fisik nyata pada barang yang ingin disesuaikan (kosongkan yang tidak diperiksa).</p>
+    openModal('Input Stok Opname Fisik', `
+      <p class="text-muted" style="margin-top:0;">Isi stok fisik nyata pada barang yang diperiksa (kosongkan yang tidak diubah).</p>
       <div style="max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;">
         ${(d.barang || []).map(b => `
-          <div style="display:grid;grid-template-columns:1fr 100px 110px;gap:8px;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-subtle);">
+          <div style="display:grid;grid-template-columns:1fr 90px 100px;gap:8px;align-items:center;padding-bottom:6px;border-bottom:1px solid var(--border-subtle);">
             <div><b>${esc(b.Nama)}</b><div class="text-muted" style="font-size:12px;">Sistem: ${b.Stok} ${esc(b.Satuan)}</div></div>
             <span class="badge badge-neutral">${esc(b.Satuan)}</span>
             <input type="number" step="any" class="input tnum opname-inp" style="min-height:36px;" data-brg-id="${esc(b.ID)}" placeholder="Fisik...">
           </div>
         `).join('')}
       </div>
-      ${isAdmin() ? `<label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;"><input type="checkbox" id="opn-auto" checked> <span>Langsung terapkan perubahan ke stok sistem (Admin)</span></label>` : ''}
+      ${isAdmin() ? `<label style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;"><input type="checkbox" id="opn-auto" checked> <span>Langsung terapkan ke stok sistem (Admin)</span></label>` : ''}
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitOpname()">Kirim Hasil Opname</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitOpname()">Kirim Opname</button>
     `, true);
   }
 
   async function submitOpname() {
     const items = [];
     document.querySelectorAll('.opname-inp').forEach(inp => {
-      if (inp.value !== '') {
-        items.push({ BarangID: inp.getAttribute('data-brg-id'), StokFisik: toNum(inp.value) });
-      }
+      if (inp.value !== '') items.push({ BarangID: inp.getAttribute('data-brg-id'), StokFisik: toNum(inp.value) });
     });
     if (!items.length) { toast('Isi minimal 1 stok fisik barang.', 'warning'); return; }
     const langsung = isAdmin() && $('opn-auto') && $('opn-auto').checked;
@@ -2728,7 +3165,7 @@
         if (langsung) b.Stok = it.StokFisik;
       });
     });
-    toast(langsung ? 'Stok opname langsung diterapkan!' : 'Stok opname menunggu persetujuan Admin.', 'success');
+    toast(langsung ? 'Stok opname diterapkan!' : 'Stok opname menunggu persetujuan Admin.', 'success');
     renderCurrentView();
   }
 
@@ -2744,7 +3181,7 @@
   }
 
   async function submitSupplier() {
-    const Nama = $('sup-nama').value.trim();
+    const Nama = capitalizeWords($('sup-nama').value.trim());
     if (!Nama) return;
     const row = { ID: 'SUP-' + Date.now(), Nama, Telepon: $('sup-telp').value.trim(), Alamat: $('sup-alamat').value.trim(), Catatan: '' };
     closeModal();
@@ -2753,12 +3190,22 @@
     renderCurrentView();
   }
 
+  async function hapusSupplier(id) {
+    const s = (Store.data.supplier || []).find(x => x.ID === id);
+    if (!s || !confirm('Hapus supplier "' + s.Nama + '"?')) return;
+    await Store.enqueueOrSend('supplier.hapus', { ID: id }, (snap) => {
+      snap.supplier = (snap.supplier || []).filter(x => x.ID !== id);
+    });
+    toast('Supplier dihapus.', 'info');
+    renderCurrentView();
+  }
+
   function openBayarHutangModal(id) {
     const h = (Store.data.hutangSupplier || []).find(x => x.ID === id);
     if (!h) return;
     openModal('Bayar Cicilan Hutang — ' + h.Supplier, `
-      <p>Sisa Hutang Saat Ini: <b class="text-danger tnum">${rp(h.Sisa)}</b></p>
-      <div class="form-group"><label>Nominal Pembayaran (Rp)</label><input id="htg-bayar" type="number" class="input tnum" value="${h.Sisa}"></div>
+      <p>Sisa Hutang: <b class="text-danger tnum">${rp(h.Sisa)}</b></p>
+      <div class="form-group"><label>Nominal Pembayaran (Rp)</label><input id="htg-bayar" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="${fmtRibuan(h.Sisa)}"></div>
       <div class="form-group"><label>Catatan / Ref Transfer</label><input id="htg-cat" class="input" placeholder="Transfer BCA"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
@@ -2788,7 +3235,7 @@
     openModal('Catat Pengeluaran Toko', `
       <div class="form-group"><label>Kategori</label><select id="exp-kat" class="input">${kats.map(k => `<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select></div>
       <div class="form-group"><label>Keterangan Pengeluaran *</label><input id="exp-ket" class="input" placeholder="Misal: Solar Truk Elf"></div>
-      <div class="form-group"><label>Nominal (Rp) *</label><input id="exp-jml" type="number" min="1" class="input tnum"></div>
+      <div class="form-group"><label>Nominal (Rp) *</label><input id="exp-jml" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" placeholder="0"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-primary" onclick="App.submitPengeluaran()">Simpan</button>
@@ -2806,12 +3253,11 @@
     renderCurrentView();
   }
 
-  // Piutang, Titipan & Tagihan (gas-tagihan-pembayaran)
   function openPiutangManualModal() {
     openModal('Catat Piutang Pelanggan', `
       <div class="form-group"><label>Nama Pelanggan *</label><input id="ptg-plg" class="input"></div>
       <div class="form-row">
-        <div class="form-group"><label>Jumlah Piutang (Rp) *</label><input id="ptg-jml" type="number" class="input tnum"></div>
+        <div class="form-group"><label>Jumlah Piutang (Rp) *</label><input id="ptg-jml" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" placeholder="0"></div>
         <div class="form-group"><label>Jatuh Tempo</label><input id="ptg-tempo" type="date" class="input" value="${todayStr()}"></div>
       </div>
       <div class="form-group"><label>Catatan</label><input id="ptg-cat" class="input"></div>
@@ -2822,7 +3268,7 @@
   }
 
   async function submitPiutangManual() {
-    const Pelanggan = $('ptg-plg').value.trim();
+    const Pelanggan = capitalizeWords($('ptg-plg').value.trim());
     const Jumlah = toNum($('ptg-jml').value);
     if (!Pelanggan || Jumlah <= 0) return;
     const row = { ID: 'PTG-' + Date.now(), No: 'INV-' + Date.now().toString().slice(-5), Pelanggan, Tanggal: new Date().toISOString().slice(0, 19), Jumlah, SudahDibayar: 0, Sisa: Jumlah, JatuhTempo: $('ptg-tempo').value, Status: 'Belum Lunas', Catatan: $('ptg-cat').value };
@@ -2838,13 +3284,13 @@
     openModal('Terima Pembayaran Piutang — ' + pt.Pelanggan, `
       <p>Sisa Tagihan Nota <b>${esc(pt.No)}</b>: <b class="text-danger tnum">${rp(pt.Sisa)}</b></p>
       <div class="form-row">
-        <div class="form-group"><label>Nominal Diterima (Rp)</label><input id="byr-ptg-jml" type="number" class="input tnum" value="${pt.Sisa}"></div>
+        <div class="form-group"><label>Nominal Diterima (Rp)</label><input id="byr-ptg-jml" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="${fmtRibuan(pt.Sisa)}"></div>
         <div class="form-group"><label>Metode</label><select id="byr-ptg-met" class="input"><option>Transfer</option><option>Tunai</option></select></div>
       </div>
       <div class="form-group"><label>Catatan</label><input id="byr-ptg-cat" class="input" placeholder="Cicilan / Pelunasan"></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitBayarPiutang('${esc(pt.ID)}')">Simpan &amp; Terbitkan Kwitansi QR</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitBayarPiutang('${esc(pt.ID)}')">Simpan &amp; Kwitansi QR</button>
     `);
   }
 
@@ -2875,7 +3321,7 @@
     const pt = (Store.data.piutang || []).find(x => x.ID === id);
     const s = Store.data.pengaturan || {};
     if (!pt) return;
-    const nomor = (pt._lastKw || ('KW-' + pt.No)).split('.')[0];
+    const nomor = String(pt._lastKw || ('KW-' + pt.No)).split('.')[0];
     Printer.printDokumenResmi({
       tokoNama: s.toko_nama, tokoAlamat: s.toko_alamat, tokoWa: s.toko_wa,
       judul: 'KWITANSI PELUNASAN PIUTANG',
@@ -2900,8 +3346,8 @@
   }
 
   async function submitTitipan() {
-    const Pelanggan = $('ttp-plg').value.trim();
-    const Barang = $('ttp-brg').value.trim();
+    const Pelanggan = capitalizeWords($('ttp-plg').value.trim());
+    const Barang = capitalizeWords($('ttp-brg').value.trim());
     const Jumlah = toNum($('ttp-jml').value);
     if (!Pelanggan || !Barang || Jumlah <= 0) return;
     const row = { ID: 'TTP-' + Date.now(), Pelanggan, Barang, Jumlah, Satuan: $('ttp-sat').value || 'Sak', Tanggal: new Date().toISOString().slice(0, 19), Status: 'Dititipkan', Catatan: $('ttp-cat').value, No: '-' };
@@ -2930,7 +3376,6 @@
     renderCurrentView();
   }
 
-  // Modul Tagihan Proyek & 1 Bukti Banyak Tagihan (gas-tagihan-pembayaran)
   function openTerbitTagihanModal() {
     const d = Store.data;
     const ym = todayStr().slice(0, 7);
@@ -2938,22 +3383,22 @@
       <div class="form-group"><label>Pelanggan / Kontraktor *</label><input id="tg-plg" class="input" list="tg-plg-list" placeholder="CV Bangun Mandiri"><datalist id="tg-plg-list">${(d.pelanggan || []).map(p => `<option value="${esc(p.Nama)}">`).join('')}</datalist></div>
       <div class="form-row">
         <div class="form-group"><label>Jenis Tagihan</label><select id="tg-jenis" class="input"><option value="Bulanan">Bulanan (Multi-Periode)</option><option value="Sekali">Sekali Bayar (Termin Proyek)</option></select></div>
-        <div class="form-group"><label>Periode (pisahkan koma untuk multi-bulan)</label><input id="tg-per" class="input" value="${ym}" placeholder="2026-12, 2027-01"></div>
+        <div class="form-group"><label>Periode (pisahkan koma)</label><input id="tg-per" class="input" value="${ym}" placeholder="2026-12, 2027-01"></div>
       </div>
       <div class="form-group"><label>Judul Tagihan</label><input id="tg-judul" class="input" value="Suplai Material Proyek"></div>
       <div class="form-row-3">
-        <div class="form-group"><label>Nominal Asal (Rp)</label><input id="tg-asal" type="number" class="input tnum" value="2500000"></div>
-        <div class="form-group"><label>Potongan / Diskon (Rp)</label><input id="tg-pot" type="number" class="input tnum" value="0"></div>
+        <div class="form-group"><label>Nominal Asal (Rp)</label><input id="tg-asal" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="2.500.000"></div>
+        <div class="form-group"><label>Potongan / Diskon (Rp)</label><input id="tg-pot" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="0"></div>
         <div class="form-group"><label>Jatuh Tempo</label><input id="tg-tempo" type="date" class="input" value="${todayStr()}"></div>
       </div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitTerbitTagihan()">Terbitkan Tagihan</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitTerbitTagihan()">Terbitkan</button>
     `);
   }
 
   async function submitTerbitTagihan() {
-    const NamaPelanggan = $('tg-plg').value.trim();
+    const NamaPelanggan = capitalizeWords($('tg-plg').value.trim());
     const JumlahAsal = toNum($('tg-asal').value);
     const Potongan = toNum($('tg-pot').value);
     if (!NamaPelanggan || JumlahAsal <= 0) return;
@@ -2980,11 +3425,10 @@
   function openBayarMultiTagihanModal() {
     const unpaid = (Store.data.tagihan || []).filter(t => t.Status === 'Belum Bayar');
     if (!unpaid.length) { toast('Tidak ada tagihan berstatus Belum Bayar.', 'info'); return; }
-    openModal('1 Bukti Transfer untuk Banyak Tagihan (GrupBayar)', `
-      <p class="text-muted" style="margin-top:0;">Centang satu atau beberapa tagihan yang dilunasi sekaligus dalam 1 bukti transfer:</p>
+    openModal('1 Bukti Transfer untuk Banyak Tagihan', `
       <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
         ${unpaid.map(t => `
-          <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:var(--r-md);cursor:pointer;">
+          <label style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border-subtle);border-radius:8px;cursor:pointer;">
             <span><input type="checkbox" class="chk-multi-tg" value="${esc(t.TagihanID)}" checked> <b>${esc(t.NamaPelanggan)}</b> — ${esc(t.NamaTagihan)}</span>
             <b class="tnum">${rp(t.Jumlah)}</b>
           </label>
@@ -3069,30 +3513,31 @@
     });
   }
 
-  // Kendaraan, Servis & Pengingat
+  // Kendaraan (Tambah, Ubah, Hapus & Popup Riwayat Servis!)
   function openKendaraanModal(id) {
     const k = id ? (Store.data.kendaraan || []).find(x => x.ID === id) : null;
     openModal(k ? 'Ubah Armada Kendaraan' : 'Tambah Armada Kendaraan', `
       <div class="form-row">
-        <div class="form-group"><label>Nama Kendaraan *</label><input id="knd-nama" class="input" value="${esc(k ? k.Nama : '')}" placeholder="Isuzu Elf 120 PS"></div>
-        <div class="form-group"><label>Nomor Polisi *</label><input id="knd-nopol" class="input" value="${esc(k ? k.NoPolisi : '')}" placeholder="B 9142 TDA"></div>
+        <div class="form-group"><label>Nama Kendaraan *</label><input id="knd-nama" class="input" value="${esc(k ? k.Nama : '')}" placeholder="Isuzu Elf / Pickup Putih"></div>
+        <div class="form-group"><label>Nomor Polisi</label><input id="knd-nopol" class="input" value="${esc(k ? k.NoPolisi : '')}" placeholder="B 9142 TDA"></div>
       </div>
       <div class="form-row-3">
         <div class="form-group"><label>Jenis</label><select id="knd-jenis" class="input">${['Truk Engkel','Pick Up','Dump Truck','Motor Kurir'].map(j => `<option value="${j}" ${k && k.Jenis === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div>
         <div class="form-group"><label>Pengemudi</label><input id="knd-supir" class="input" value="${esc(k ? k.Pengemudi : '')}"></div>
-        <div class="form-group"><label>Kapasitas</label><input id="knd-kap" class="input" value="${esc(k ? k.Kapasitas : '4.5 Ton')}"></div>
+        <div class="form-group"><label>Warna / Kapasitas</label><input id="knd-kap" class="input" value="${esc(k ? k.Kapasitas : '4.5 Ton')}" placeholder="PUTIH / 4.5 Ton"></div>
       </div>
-      <div class="form-group"><label>Odometer Saat Ini (KM)</label><input id="knd-odo" type="number" class="input tnum" value="${k ? toNum(k.Odometer) : 0}"></div>
+      <div class="form-group"><label>Odometer Saat Ini (KM)</label><input id="knd-odo" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="${k && toNum(k.Odometer) ? fmtRibuan(k.Odometer) : '0'}"></div>
     `, `
+      ${k ? `<button type="button" class="btn btn-danger" style="margin-right:auto;" onclick="App.closeModal();App.hapusKendaraan('${esc(k.ID)}')">🗑 Hapus</button>` : ''}
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-primary" onclick="App.submitKendaraan('${k ? esc(k.ID) : ''}')">Simpan</button>
     `);
   }
 
   async function submitKendaraan(existingId) {
-    const Nama = $('knd-nama').value.trim();
-    const NoPolisi = $('knd-nopol').value.trim().toUpperCase();
-    if (!Nama || !NoPolisi) return;
+    const Nama = capitalizeWords($('knd-nama').value.trim());
+    const NoPolisi = ($('knd-nopol').value.trim() || '-').toUpperCase();
+    if (!Nama) { toast('Nama kendaraan wajib diisi.', 'warning'); return; }
     const row = { ID: existingId || ('KND-' + Date.now()), Nama, NoPolisi, Jenis: $('knd-jenis').value, Pengemudi: $('knd-supir').value.trim(), Kapasitas: $('knd-kap').value.trim(), Odometer: toNum($('knd-odo').value) };
     closeModal();
     await Store.enqueueOrSend('kendaraan.simpan', row, (snap) => {
@@ -3104,25 +3549,63 @@
     renderCurrentView();
   }
 
+  async function hapusKendaraan(id) {
+    const k = (Store.data.kendaraan || []).find(x => x.ID === id);
+    if (!k) return;
+    if (!confirm(`Hapus kendaraan "${k.Nama} (${k.NoPolisi})" beserta jadwal pengingat & riwayat servisnya?`)) return;
+
+    await Store.enqueueOrSend('kendaraan.hapus', { ID: id }, (snap) => {
+      snap.kendaraan = (snap.kendaraan || []).filter(x => x.ID !== id);
+      snap.catatanServis = (snap.catatanServis || []).filter(x => x.KendaraanID !== id);
+      snap.jadwalPengingat = (snap.jadwalPengingat || []).filter(x => x.KendaraanID !== id);
+    });
+    if (UI.selectedKendaraanId === id) {
+      UI.selectedKendaraanId = (Store.data.kendaraan[0] && Store.data.kendaraan[0].ID) || '';
+    }
+    toast('Kendaraan "' + k.Nama + '" berhasil dihapus.', 'info');
+    renderCurrentView();
+  }
+
+  function openRiwayatServisPopup(kndId) {
+    const k = (Store.data.kendaraan || []).find(x => x.ID === kndId);
+    if (!k) return;
+    const list = (Store.data.catatanServis || []).filter(s => s.KendaraanID === kndId).slice().reverse();
+    openModal('Riwayat Servis & Oli — ' + k.Nama, `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <span class="text-muted">Odometer: <b>${num(k.Odometer)} km</b></span>
+        ${isAdmin() ? `<button type="button" class="btn btn-primary btn-sm" onclick="App.openServisModal('${esc(k.ID)}')">+ Catat Servis Baru</button>` : ''}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${list.map(sv => `
+          <div style="padding:10px 12px;border:1px solid var(--border-subtle);border-radius:10px;font-size:13px;">
+            <div style="display:flex;justify-content:space-between;"><b>${esc(sv.Jenis)}</b><b class="tnum">${rp(sv.Biaya)}</b></div>
+            <div class="text-muted">${fmtDate(sv.Tanggal)} • KM ${num(sv.Odometer)} • ${esc(sv.Bengkel)}</div>
+            ${sv.BerikutTanggal || sv.BerikutKm ? `<div class="text-primary-blue" style="font-size:12px;margin-top:2px;">Berikutnya: ${sv.BerikutTanggal ? fmtDate(sv.BerikutTanggal) : ''} ${sv.BerikutKm ? ' / ' + num(sv.BerikutKm) + ' km' : ''}</div>` : ''}
+          </div>
+        `).join('') || '<p class="text-center text-muted">Belum ada catatan servis untuk kendaraan ini.</p>'}
+      </div>
+    `, `<button type="button" class="btn" onclick="App.closeModal()">Tutup</button>`);
+  }
+
   function openServisModal(kndId) {
     const list = Store.data.kendaraan || [];
     openModal('Catat Riwayat Servis & Ganti Oli', `
       <div class="form-group"><label>Pilih Armada</label><select id="srv-knd" class="input">${list.map(k => `<option value="${esc(k.ID)}" ${k.ID === kndId ? 'selected' : ''}>${esc(k.Nama)} (${esc(k.NoPolisi)})</option>`).join('')}</select></div>
       <div class="form-row">
         <div class="form-group"><label>Jenis Servis</label><input id="srv-jenis" class="input" value="Servis Rutin & Ganti Oli"></div>
-        <div class="form-group"><label>Odometer Saat Servis (KM)</label><input id="srv-odo" type="number" class="input tnum" value="143000"></div>
+        <div class="form-group"><label>Odometer Saat Servis (KM)</label><input id="srv-odo" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="143.000"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Biaya Servis (Rp)</label><input id="srv-biaya" type="number" class="input tnum" value="650000"></div>
+        <div class="form-group"><label>Biaya Servis (Rp)</label><input id="srv-biaya" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="650.000"></div>
         <div class="form-group"><label>Nama Bengkel</label><input id="srv-bengkel" class="input" placeholder="Bengkel Resmi"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Jadwal Servis Berikutnya (Tanggal)</label><input id="srv-next-tgl" type="date" class="input"></div>
-        <div class="form-group"><label>Target Odometer Berikutnya (KM)</label><input id="srv-next-km" type="number" class="input tnum" placeholder="148000"></div>
+        <div class="form-group"><label>Jadwal Servis Berikutnya</label><input id="srv-next-tgl" type="date" class="input"></div>
+        <div class="form-group"><label>Target Odometer Berikutnya (KM)</label><input id="srv-next-km" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" placeholder="148.000"></div>
       </div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitServis()">Simpan Catatan Servis</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitServis()">Simpan Servis</button>
     `);
   }
 
@@ -3144,17 +3627,17 @@
     renderCurrentView();
   }
 
-  function openPengingatModal() {
+  function openPengingatModal(kndId) {
     const list = Store.data.kendaraan || [];
     openModal('Buat Pengingat Pajak STNK / KIR / Servis', `
-      <div class="form-group"><label>Armada Kendaraan</label><select id="png-knd" class="input">${list.map(k => `<option value="${esc(k.ID)}">${esc(k.Nama)} (${esc(k.NoPolisi)})</option>`).join('')}</select></div>
+      <div class="form-group"><label>Armada Kendaraan</label><select id="png-knd" class="input">${list.map(k => `<option value="${esc(k.ID)}" ${k.ID === kndId ? 'selected' : ''}>${esc(k.Nama)} (${esc(k.NoPolisi)})</option>`).join('')}</select></div>
       <div class="form-row">
         <div class="form-group"><label>Jenis</label><select id="png-jenis" class="input"><option>Pajak STNK</option><option>Uji KIR</option><option>Servis &amp; Oli</option></select></div>
         <div class="form-group"><label>Tanggal Jatuh Tempo *</label><input id="png-tempo" type="date" class="input" value="${todayStr()}"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>Judul Pengingat *</label><input id="png-judul" class="input" placeholder="Pajak Tahunan STNK"></div>
-        <div class="form-group"><label>Estimasi Biaya (Rp)</label><input id="png-est" type="number" class="input tnum" value="1500000"></div>
+        <div class="form-group"><label>Judul Pengingat *</label><input id="png-judul" class="input" value="Pajak Tahunan STNK"></div>
+        <div class="form-group"><label>Estimasi Biaya (Rp)</label><input id="png-est" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="1.500.000"></div>
       </div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
@@ -3194,7 +3677,7 @@
       const today = todayStr();
       const jam = new Date().toTimeString().slice(0, 5);
       const u = Store.session.user.Nama;
-      const rec = (snap.absensi || []).find(a => String(a.Tanggal).slice(0, 10) === today && a.Karyawan === u);
+      const rec = (snap.absensi || []).find(a => String(a.Tanggal || '').slice(0, 10) === today && a.Karyawan === u);
       if (tipe === 'masuk' && !rec) {
         snap.absensi.push({ ID: 'ABS-' + Date.now(), Tanggal: today, Karyawan: u, JamMasuk: jam, JamPulang: '', Keterangan: 'Hadir' });
       } else if (tipe === 'pulang' && rec) {
@@ -3207,11 +3690,11 @@
 
   function openGajiModal() {
     const kars = Store.data.karyawan || [];
-    openModal('Atur Skema Gaji Karyawan (Khusus Admin)', `
+    openModal('Atur Skema Gaji Karyawan', `
       <div class="form-group"><label>Karyawan</label><select id="gji-kar" class="input">${kars.map(k => `<option value="${esc(k.Nama)}">${esc(k.Nama)}</option>`).join('')}</select></div>
       <div class="form-row">
         <div class="form-group"><label>Jenis</label><select id="gji-jenis" class="input"><option>Bulanan</option><option>Harian</option></select></div>
-        <div class="form-group"><label>Nominal (Rp)</label><input id="gji-nom" type="number" class="input tnum" value="3500000"></div>
+        <div class="form-group"><label>Nominal (Rp)</label><input id="gji-nom" type="text" inputmode="numeric" data-rupiah="1" class="input tnum" value="3.500.000"></div>
       </div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
@@ -3227,8 +3710,17 @@
     renderCurrentView();
   }
 
+  async function hapusGaji(id) {
+    if (!confirm('Hapus pengaturan gaji ini?')) return;
+    await Store.enqueueOrSend('gaji.hapus', { ID: id }, (snap) => {
+      snap.gaji = (snap.gaji || []).filter(x => x.ID !== id);
+    });
+    toast('Data gaji dihapus.', 'info');
+    renderCurrentView();
+  }
+
   async function voidTransaksi(noTx) {
-    const alasan = prompt((isAdmin() ? 'Batalkan (VOID) transaksi #' : 'Ajukan pembatalan transaksi #') + noTx + '.\nMasukkan alasan pembatalan:', 'Salah input item / permintaan pembeli');
+    const alasan = prompt((isAdmin() ? 'Batalkan (VOID) transaksi #' : 'Ajukan pembatalan transaksi #') + noTx + '.\nMasukkan alasan:', 'Salah input item / permintaan pembeli');
     if (!alasan) return;
     await Store.enqueueOrSend('transaksi.batal', { No: noTx, Alasan: alasan }, (snap) => {
       const tx = (snap.transaksi || []).find(t => t.No === noTx);
@@ -3261,7 +3753,7 @@
   }
 
   // ========================================================================
-  // AKSI PENGATURAN, PRINTER PREVIEW, TOKEN FONNTE, CRM & MIGRASI DATABASE
+  // PENGATURAN, HAPUS AKUN KARYAWAN & BUKA SPREADSHEET
   // ========================================================================
   function setPrinterPref(key, val) {
     const next = Printer.saveDevicePrefs({ [key]: key === 'huruf' ? Number(val) : String(val) });
@@ -3338,9 +3830,10 @@
     renderChrome();
   }
 
-  async function kelolaOpsi(mode) {
-    const val = $('inp-opsi-baru').value.trim();
-    if (!val) return;
+  async function kelolaOpsi() {
+    const raw = $('inp-opsi-baru').value.trim();
+    if (!raw) return;
+    const val = capitalizeWords(raw);
     $('inp-opsi-baru').value = '';
     await Store.enqueueOrSend('pengaturan.opsi', { jenis: UI.dropdownKey, mode: 'add', nilai: val }, (snap) => {
       const list = parseJsonList(snap.pengaturan[UI.dropdownKey], []);
@@ -3351,9 +3844,9 @@
   }
 
   async function renameOpsi(oldName) {
-    const nilaiBaru = prompt('Ganti nama "' + oldName + '" menjadi (seluruh data terkait ikut diperbarui otomatis):', oldName);
+    const nilaiBaru = prompt('Ganti nama "' + oldName + '" menjadi:', oldName);
     if (!nilaiBaru || nilaiBaru.trim() === oldName) return;
-    const clean = nilaiBaru.trim();
+    const clean = capitalizeWords(nilaiBaru.trim());
     await Store.enqueueOrSend('pengaturan.opsi', { jenis: UI.dropdownKey, mode: 'rename', nilai: oldName, nilaiBaru: clean }, (snap) => {
       const list = parseJsonList(snap.pengaturan[UI.dropdownKey], []).map(x => x === oldName ? clean : x);
       snap.pengaturan[UI.dropdownKey] = JSON.stringify(list);
@@ -3406,6 +3899,7 @@
 
   function openKaryawanModal(id) {
     const k = id ? (Store.data.karyawan || []).find(x => x.ID === id) : null;
+    const isSelf = k && String(k.Email || '').toLowerCase() === String(Store.session.user.Email || '').toLowerCase();
     openModal(k ? 'Ubah Akun Karyawan' : 'Tambah Akun Karyawan', `
       <div class="form-group"><label>Nama Lengkap *</label><input id="kar-nama" class="input" value="${esc(k ? k.Nama : '')}"></div>
       <div class="form-group"><label>Email Login *</label><input id="kar-email" type="email" class="input" value="${esc(k ? k.Email : '')}"></div>
@@ -3415,13 +3909,14 @@
       </div>
       <div class="form-group"><label>PIN 6-Digit ${k ? '(Kosongkan jika tidak diganti)' : '(Default 123456)'}</label><input id="kar-pin" type="password" maxlength="6" pattern="\\d{6}" class="input tnum" placeholder="123456"></div>
     `, `
+      ${k && !isSelf ? `<button type="button" class="btn btn-danger" style="margin-right:auto;" onclick="App.closeModal();App.hapusKaryawan('${esc(k.ID)}')">🗑 Hapus Akun</button>` : ''}
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
       <button type="button" class="btn btn-primary" onclick="App.submitKaryawan('${k ? esc(k.ID) : ''}')">Simpan Akun</button>
     `);
   }
 
   async function submitKaryawan(existingId) {
-    const Nama = $('kar-nama').value.trim();
+    const Nama = capitalizeWords($('kar-nama').value.trim());
     const Email = $('kar-email').value.trim().toLowerCase();
     const PIN = $('kar-pin').value.trim();
     if (!Nama || !Email) return;
@@ -3437,6 +3932,45 @@
     renderCurrentView();
   }
 
+  async function hapusKaryawan(id) {
+    const k = (Store.data.karyawan || []).find(x => x.ID === id);
+    if (!k) return;
+    if (String(k.Email || '').toLowerCase() === String(Store.session.user.Email || '').toLowerCase()) {
+      toast('Tidak dapat menghapus akun yang sedang Anda gunakan saat ini.', 'warning');
+      return;
+    }
+    if (!confirm(`Hapus akun karyawan "${k.Nama} (${k.Email})"? Sesi login akun tersebut juga akan langsung dicabut.`)) return;
+
+    const res = await Store.enqueueOrSend('karyawan.hapus', { ID: id }, (snap) => {
+      snap.karyawan = (snap.karyawan || []).filter(x => x.ID !== id);
+    });
+    if (res && (res.ok || res.success)) {
+      toast('Akun karyawan "' + k.Nama + '" berhasil dihapus.', 'info');
+    } else {
+      toast((res && res.pesan) || 'Gagal menghapus akun.', 'danger');
+    }
+    renderCurrentView();
+  }
+
+  function bukaSpreadsheet() {
+    const s = (Store.data && Store.data.pengaturan) || {};
+    const url = s.spreadsheet_url || localStorage.getItem('tb_kasirku_custom_ss_url') || '';
+    if (url) {
+      window.open(url, '_blank', 'noopener');
+      return;
+    }
+    if (Store.isDemoMode) {
+      toast('Mode Pratinjau Lokal aktif. Setelah dihubungkan ke backend Apps Script (dan re-deploy), tombol ini otomatis membuka Google Spreadsheet database Anda!', 'info');
+      return;
+    }
+    // Jika backend versi sebelumnya belum mengirim spreadsheet_url, izinkan simpan URL sekali atau ingatkan update deployment
+    const manual = prompt('Backend belum mengirimkan URL Spreadsheet (perbarui kode KasirStok.gs di Apps Script → Kelola deployment → Versi baru), atau tempel URL Google Spreadsheet Anda di sini untuk disimpan:', '');
+    if (manual && manual.trim().startsWith('http')) {
+      localStorage.setItem('tb_kasirku_custom_ss_url', manual.trim());
+      window.open(manual.trim(), '_blank', 'noopener');
+    }
+  }
+
   async function jalankanMigrasi(dryRun) {
     const url = $('inp-migrasi-url').value.trim();
     UI.migrasiSourceUrl = url;
@@ -3447,13 +3981,9 @@
     if (Store.isDemoMode) {
       UI.migrasiResult = {
         dryRun,
-        sourceTitle: 'Simulasi Spreadsheet Lama (Mode Pratinjau)',
+        sourceTitle: 'Simulasi Spreadsheet Lama',
         ringkasan: { sumber: 142, baru: 38, dilengkapi: 4, dilewati: 100 },
-        detail: [
-          { sheet: 'Barang', adaDiSumber: true, sumber: 85, baru: 24, dilengkapi: 2, dilewati: 59 },
-          { sheet: 'Pelanggan', adaDiSumber: true, sumber: 22, baru: 6, dilengkapi: 2, dilewati: 14 },
-          { sheet: 'Transaksi', adaDiSumber: true, sumber: 35, baru: 8, dilengkapi: 0, dilewati: 27 }
-        ]
+        detail: []
       };
       renderCurrentView();
       return;
@@ -3529,12 +4059,12 @@
   }
 
   function openBlastWaModal() {
-    openModal('Broadcast WhatsApp Terkendali (Anti-Banned)', `
+    openModal('Broadcast WhatsApp Terkendali', `
       <div class="form-group"><label>Sasaran Segmen</label><select id="blw-seg" class="input"><option value="SEMUA">Semua Kontak Aktif (Non Opt-Out)</option><option value="Kontraktor">Kontraktor</option><option value="Proyek">Proyek</option><option value="Eceran">Eceran</option></select></div>
-      <div class="form-group"><label>Isi Pesan (gunakan <code>{nama}</code> untuk menyapa otomatis)</label><textarea id="blw-pesan" class="input">Halo Bapak/Ibu *{nama}*,\nStok Semen Gresik & Besi Beton SNI minggu ini siap kirim dari *TB. Kian Jaya*. Hubungi kami untuk pemesanan proyek!</textarea></div>
+      <div class="form-group"><label>Isi Pesan (gunakan <code>{nama}</code>)</label><textarea id="blw-pesan" class="input">Halo Bapak/Ibu *{nama}*,\nStok Semen & Besi Beton SNI minggu ini siap kirim. Hubungi kami untuk pemesanan!</textarea></div>
     `, `
       <button type="button" class="btn" onclick="App.closeModal()">Batal</button>
-      <button type="button" class="btn btn-primary" onclick="App.submitBlastWa()">Masukkan ke Antrean Kirim</button>
+      <button type="button" class="btn btn-primary" onclick="App.submitBlastWa()">Masukkan Antrean</button>
     `);
   }
 
@@ -3552,7 +4082,6 @@
   // ========================================================================
   function setFilter(key, val) {
     UI[key] = val;
-    // Agar ketikan pencarian tidak kehilangan fokus, update tabel/grid secara cerdas
     const activeEl = document.activeElement;
     const activeId = activeEl && activeEl.id;
     const selStart = activeEl && activeEl.selectionStart;
@@ -3579,12 +4108,13 @@
     const grid = $('pos-product-grid');
     if (!grid) return;
     const q = val.toLowerCase().trim();
+    const bill = getActiveBill();
     const products = (Store.data.barang || []).filter(b => {
       if (UI.posKat !== 'SEMUA' && b.Kategori !== UI.posKat) return false;
-      if (q && !(String(b.Nama).toLowerCase().includes(q) || String(b.Kode).toLowerCase().includes(q) || String(b.Barcode).includes(q))) return false;
+      if (q && !(String(b.Nama || '').toLowerCase().includes(q) || String(b.Kode || '').toLowerCase().includes(q) || String(b.Barcode || '').includes(q))) return false;
       return true;
     });
-    grid.innerHTML = products.length === 0 ? `<div class="card text-muted">Barang tidak ditemukan.</div>` : products.map(renderPosProductCard).join('');
+    grid.innerHTML = products.length === 0 ? `<div class="card text-muted">Barang tidak ditemukan.</div>` : products.map(b => renderPosProductCard(b, bill)).join('');
   }
 
   function onPosSearchKey(ev) {
@@ -3593,7 +4123,7 @@
       const q = UI.posQ.trim();
       if (!q) return;
       const exact = (Store.data.barang || []).find(b =>
-        String(b.Barcode) === q || String(b.Kode).toLowerCase() === q.toLowerCase()
+        String(b.Barcode || '') === q || String(b.Kode || '').toLowerCase() === q.toLowerCase()
       );
       if (exact) {
         addBarangToCart(exact.ID);
@@ -3637,7 +4167,7 @@
   }
 
   async function forceSync() {
-    toast('Menyinkronkan paksa langsung dari Google Sheets...', 'info');
+    toast('Menyinkronkan langsung dari Google Sheets...', 'info');
     await Store.drainQueue();
     const res = await Store.refreshBootstrap(true);
     if (res && (res.ok || res.success)) {
@@ -3666,7 +4196,6 @@
     $('login-root').hidden = false;
   }
 
-  // Halaman Verifikasi Publik QR HMAC (#verifikasi=KODE.SIG atau #kwitansi=...)
   async function checkPublicQrVerificationRoute() {
     const h = String(window.location.hash || '');
     const m = h.match(/^#(?:verifikasi|kwitansi)=(.+)$/i);
@@ -3694,11 +4223,11 @@
                 <h2 style="margin-top:12px;">${esc(d.toko)}</h2>
                 <p class="text-muted" style="margin:4px 0 0;">Sistem Verifikasi Bukti Keaslian QR</p>
               </div>
-              <div style="display:grid;gap:10px;padding:14px;border-radius:var(--r-md);background:var(--bg-elevated);font-size:13.5px;">
+              <div style="display:grid;gap:10px;padding:14px;border-radius:10px;background:var(--bg-elevated);font-size:13.5px;">
                 <div style="display:flex;justify-content:space-between;"><span>Nomor Dokumen</span><b style="font-family:var(--font-mono);">${esc(d.nomor)}</b></div>
                 <div style="display:flex;justify-content:space-between;"><span>Jenis</span><b>${esc(d.jenis)}</b></div>
-                <div style="display:flex;justify-content:space-between;"><span>Pelanggan (Disamarkan)</span><b>${esc(d.subjekTersamar)}</b></div>
-                <div style="display:flex;justify-content:space-between;"><span>Nominal Tercatat</span><b class="tnum text-primary-blue">${rp(d.total)}</b></div>
+                <div style="display:flex;justify-content:space-between;"><span>Pelanggan</span><b>${esc(d.subjekTersamar)}</b></div>
+                <div style="display:flex;justify-content:space-between;"><span>Nominal</span><b class="tnum text-primary-blue">${rp(d.total)}</b></div>
                 <div style="display:flex;justify-content:space-between;"><span>Tanggal Terbit</span><b>${fmtDateTime(d.tanggalTerbit)}</b></div>
                 <div style="display:flex;justify-content:space-between;"><span>Petugas</span><b>${esc(d.diterbitkanOleh)}</b></div>
               </div>
@@ -3713,8 +4242,8 @@
           <div class="login-shell">
             <div class="login-card text-center">
               <span class="badge badge-danger" style="font-size:14px;padding:6px 14px;">✕ VERIFIKASI GAGAL / QR TIDAK SAH</span>
-              <p style="margin:14px 0;">${esc((res && res.pesan) || 'Tanda tangan QR tidak valid atau tidak terdaftar di server toko.')}</p>
-              <button type="button" class="btn btn-block" onclick="window.location.hash='';window.location.reload();">Kembali ke Halaman Masuk</button>
+              <p style="margin:14px 0;">${esc((res && res.pesan) || 'Tanda tangan QR tidak valid.')}</p>
+              <button type="button" class="btn btn-block" onclick="window.location.hash='';window.location.reload();">Kembali</button>
             </div>
           </div>
         `;
@@ -3726,14 +4255,12 @@
   }
 
   // ========================================================================
-  // INISIALISASI APLIKASI, BOOT WATCHDOG 20 DETIK, PWA & TEMA
+  // INISIALISASI APLIKASI & DELEGASI FORMATTER RIBUAN OTOMATIS GLOBAL
   // ========================================================================
   async function boot() {
-    // 1. Tema Terang / Gelap per perangkat
     const savedTheme = localStorage.getItem('tb_kasirku_theme_v2') || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
 
-    // 2. Registrasi Service Worker PWA (gas-pwa-github)
     if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -3744,7 +4271,6 @@
       if ($('btn-pwa-install')) $('btn-pwa-install').hidden = false;
     });
 
-    // 3. Boot Watchdog 20 detik (PRD 5.14)
     const watchdogTimer = setTimeout(() => {
       if ($('boot-watchdog')) $('boot-watchdog').hidden = false;
     }, 20000);
@@ -3754,7 +4280,6 @@
       if (Store.session && Store.data) renderChrome();
     });
 
-    // 4. Cek rute publik verifikasi QR HMAC
     if (await checkPublicQrVerificationRoute()) {
       clearTimeout(watchdogTimer);
       return;
@@ -3764,14 +4289,12 @@
       checkPublicQrVerificationRoute();
     });
 
-    // 5. Wire Event Listener Chrome & Login
     wireGlobalListeners();
 
     if ($('demo-login-helper')) {
       $('demo-login-helper').hidden = !Store.isDemoMode;
     }
 
-    // 6. Pulihkan Sesi & Muat Data Awal (Offline Snapshot Instant -> Background Refresh)
     if (Store.session && Store.session.token) {
       if (Store.data) {
         clearTimeout(watchdogTimer);
@@ -3779,7 +4302,6 @@
         $('app-root').hidden = false;
         renderChrome();
         renderCurrentView();
-        // Segarkan di latar belakang tanpa memblokir kasir (gas-instant-ux)
         if (Store.isOnline) {
           Store.drainQueue();
           Store.refreshBootstrap(false).then(() => {
@@ -3809,7 +4331,14 @@
   }
 
   function wireGlobalListeners() {
-    // Ciutkan sidebar lewat klik logo (PRD 5.15: tanpa panah ciutkan terpisah)
+    // Delegasi Global: Otomatis format titik ribuan saat mengetik di semua input [data-rupiah="1"]!
+    document.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t && t.tagName === 'INPUT' && t.getAttribute('data-rupiah') === '1') {
+        formatRupiahInputLive(t);
+      }
+    }, true);
+
     $('btn-brand-collapse').addEventListener('click', () => {
       $('app-root').classList.toggle('collapsed');
     });
@@ -3837,13 +4366,11 @@
       UI.deferredInstallPrompt = null;
     });
 
-    // Toggle PIN visibility
     $('btn-toggle-pin').addEventListener('click', () => {
       const inp = $('login-pin');
       inp.type = inp.type === 'password' ? 'text' : 'password';
     });
 
-    // Quick Demo fill buttons
     document.querySelectorAll('[data-demo-login]').forEach(btn => {
       btn.addEventListener('click', () => {
         $('login-email').value = btn.getAttribute('data-demo-login');
@@ -3851,7 +4378,6 @@
       });
     });
 
-    // Login Submit
     $('login-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const errBox = $('login-error');
@@ -3885,7 +4411,6 @@
       }
     });
 
-    // Pintasan Keyboard Kasir (F2 fokus cari barang, Esc tutup modal)
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !$('modal-root').hidden) {
         closeModal();
@@ -3902,33 +4427,35 @@
     });
   }
 
-  // Ekspor API Publik untuk Handler Inline
   global.App = {
     navigateTo, closeModal, setFilter, setSubTab, setPosKat,
     onPosSearchInput, onPosSearchKey,
-    selectProdUnit, addBarangToCart, stepCartQty, setCartQty, setCartItemDiscount, removeCartItem,
+    selectProdUnit, addBarangToCart, stepBarangCard, openBillSwitcherModal,
+    stepCartQty, setCartQty, setCartItemDiscount, removeCartItem,
     updateBillMeta, setBillCustomer, addParallelBill, switchBill, clearActiveBill, toggleMobileCart,
     openCheckoutModal, onCheckoutMetodeChange, setQuickCash, updateCheckoutKembalian, submitCheckout,
     openReceiptModal, doReceiptAction, openFonnteNotaModal, kirimNotaFonnte, cetakSuratJalan,
-    openBarangModal, addKonversiRow, editKonv, removeKonv, hitungHargaDariMarkup, syncMarkupFromHarga,
+    openBarangModal, onBarangNamaInput, onSkuManualInput, regenerateSkuManual,
+    quickOpsiModal, hapusFotoBarangModal,
+    addKonversiRow, editKonv, removeKonv, hitungHargaDariMarkup, syncMarkupFromHarga,
     handleFotoBarangFile, submitBarangForm, hapusBarang, toggleSelectBarang, toggleAllBarang,
     openBulkBarangModal, submitBulkBarang, exportBarangCsv, exportRiwayatCsv,
-    openPelangganModal, submitPelanggan,
+    openPelangganModal, submitPelanggan, hapusPelanggan,
     openStokMasukModal, submitStokMasuk, openStokKeluarModal, submitStokKeluar, openOpnameModal, submitOpname,
-    openSupplierModal, submitSupplier, openBayarHutangModal, submitBayarHutang,
+    openSupplierModal, submitSupplier, hapusSupplier, openBayarHutangModal, submitBayarHutang,
     openPengeluaranModal, submitPengeluaran,
     openPiutangManualModal, submitPiutangManual, openBayarPiutangModal, submitBayarPiutang, cetakKwitansiPiutang,
     openTitipanModal, submitTitipan, ambilTitipan,
     openTerbitTagihanModal, submitTerbitTagihan, openBayarMultiTagihanModal, submitMultiTagihan,
     verifikasiGrupTagihan, batalTagihan, cetakKwitansiTagihan,
-    selectKendaraan, openKendaraanModal, submitKendaraan, openServisModal, submitServis,
-    openPengingatModal, submitPengingat, selesaikanPengingat,
-    catatAbsensi, openGajiModal, submitGaji,
+    selectKendaraan, openKendaraanModal, submitKendaraan, hapusKendaraan, openRiwayatServisPopup,
+    openServisModal, submitServis, openPengingatModal, submitPengingat, selesaikanPengingat,
+    catatAbsensi, openGajiModal, submitGaji, hapusGaji,
     voidTransaksi, prosesPersetujuan,
     setPrinterPref, updateLiveStrukPreview, cetakTesStruk,
     saveSettingsForm, saveAksesForm, kelolaOpsi, renameOpsi, hapusOpsi,
     simpanTokenFonnte, hapusTokenFonnte, tesKirimFonnte,
-    openKaryawanModal, submitKaryawan, jalankanMigrasi,
+    openKaryawanModal, submitKaryawan, hapusKaryawan, bukaSpreadsheet, jalankanMigrasi,
     ubahModeBackup, cadangkanSekarang, openGantiPinModal, submitGantiPin,
     syncCrm, toggleCrmOptOut, openBlastWaModal, submitBlastWa,
     forceSync, loadAllHistory, logout

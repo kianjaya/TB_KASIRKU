@@ -1,6 +1,6 @@
 /* ==========================================================================
    TB. Kian Jaya — Industrial Utility POS Design System (Light & Dark + Print)
-   Referensi: DESIGN.md, DESIGN (01).md, ui-ux-pro-max & PRD v2.2
+   Referensi: DESIGN.md, DESIGN (01).md, ui-ux-pro-max & Mobile Zero-Scroll UI
    ========================================================================== */
 
 :root {
@@ -13,7 +13,7 @@
   --border-color: #D1D5DB;
   --border-subtle: #E5E7EB;
 
-  /* Ink Navy Sidebar Rail (Tetap gelap sesuai DESIGN.md) */
+  /* Ink Navy Sidebar Rail */
   --rail-bg: #0F172A;
   --rail-surface: #1E293B;
   --rail-border: #1E293B;
@@ -58,7 +58,7 @@
 
   --rail-w: 240px;
   --topbar-h: 60px;
-  --cart-w: 400px;
+  --cart-w: 390px;
 
   --r-sm: 6px;
   --r-md: 8px;
@@ -70,7 +70,7 @@
   --backdrop: rgba(15, 23, 42, 0.6);
 }
 
-/* Dark Mode Tokens (DESIGN (01).md) */
+/* Dark Mode Tokens */
 [data-theme="dark"] {
   --bg-canvas: #0B1220;
   --bg-card: #111827;
@@ -116,13 +116,55 @@
 }
 
 /* --------------------------------------------------------------------------
-   RESET & BASE ACCESSIBILITY
+   RESET, CLEAN SCROLLBARS (NO UP/DOWN ARROWS!) & BASE ACCESSIBILITY
    -------------------------------------------------------------------------- */
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
-html, body {
+/* Hapus total panah atas & bawah di indikator scroll (Chrome/Edge/Safari/Firefox) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-button,
+*::-webkit-scrollbar-button:single-button,
+*::-webkit-scrollbar-button:vertical:decrement,
+*::-webkit-scrollbar-button:vertical:increment,
+*::-webkit-scrollbar-button:horizontal:decrement,
+*::-webkit-scrollbar-button:horizontal:increment,
+*::-webkit-scrollbar-corner {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  background: transparent !important;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.72);
+}
+
+html {
+  margin: 0;
+  padding: 0;
+}
+
+body {
   margin: 0;
   padding: 0;
   background: var(--bg-canvas);
@@ -131,7 +173,7 @@ html, body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 h1, h2, h3, h4 {
@@ -176,8 +218,11 @@ a {
 .fw-600 { font-weight: 600; }
 .fw-700 { font-weight: 700; }
 
+.desktop-only { display: block; }
+.mobile-only { display: none; }
+
 /* --------------------------------------------------------------------------
-   BOOT LOADER & LOGIN SCREEN (screen (05).png)
+   BOOT LOADER & LOGIN SCREEN
    -------------------------------------------------------------------------- */
 .boot-overlay {
   position: fixed;
@@ -282,11 +327,10 @@ a {
 }
 
 /* --------------------------------------------------------------------------
-   MAIN APP SHELL & INK NAVY SIDEBAR (PRD 5.15 & 7.2)
+   MAIN APP SHELL & FIXED INK NAVY SIDEBAR (TIDAK IKUT GESER SAAT SCROLL!)
    -------------------------------------------------------------------------- */
 .app-shell {
-  display: grid;
-  grid-template-columns: var(--rail-w) minmax(0, 1fr);
+  display: block;
   min-height: 100vh;
 }
 
@@ -295,18 +339,21 @@ a {
 }
 
 .sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--rail-w);
+  height: 100vh;
   background: var(--rail-bg);
   color: var(--rail-text);
   border-right: 1px solid var(--rail-border);
   display: flex;
   flex-direction: column;
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  z-index: 40;
+  z-index: 45;
   user-select: none;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
+  transition: width 0.18s ease;
 }
 
 .sidebar-brand {
@@ -315,6 +362,7 @@ a {
   gap: 12px;
   padding: 14px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  flex-shrink: 0;
 }
 
 .brand-meta {
@@ -328,6 +376,8 @@ a {
   font-size: 16px;
   color: #FFFFFF;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-sub {
@@ -358,6 +408,8 @@ a {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .nav-group-label {
@@ -366,12 +418,12 @@ a {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--rail-muted);
-  padding: 12px 10px 4px;
+  padding: 10px 10px 4px;
 }
 
 .nav-btn {
   width: 100%;
-  min-height: 42px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -385,6 +437,7 @@ a {
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
 }
 
 .nav-btn:hover {
@@ -428,6 +481,7 @@ a {
 .sidebar-foot {
   padding: 10px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
 }
 
 .sidebar-user {
@@ -494,10 +548,12 @@ a {
    TOPBAR & OFFLINE BANNER
    -------------------------------------------------------------------------- */
 .main-area {
+  margin-left: var(--rail-w);
   min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+  transition: margin-left 0.18s ease;
 }
 
 .topbar {
@@ -511,7 +567,7 @@ a {
   gap: 12px;
   position: sticky;
   top: 0;
-  z-index: 30;
+  z-index: 35;
 }
 
 .topbar-left {
@@ -519,7 +575,18 @@ a {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  flex-wrap: nowrap;
+}
+
+.mob-topbar-logo,
+.mob-sub-status {
+  display: none;
+}
+
+.topbar-title-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
 .topbar-store {
@@ -541,6 +608,7 @@ a {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .sync-pill {
@@ -671,7 +739,7 @@ a {
 }
 
 .page-header h1 {
-  font-size: 23px;
+  font-size: 22px;
   font-weight: 700;
 }
 
@@ -688,7 +756,6 @@ a {
   align-items: center;
 }
 
-/* Alert Banner on Dashboard (screen (01).png) */
 .admin-alert-bar {
   background: #0F172A;
   color: #FFFFFF;
@@ -717,7 +784,8 @@ a {
   padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .kpi-card.clickable {
@@ -736,22 +804,24 @@ a {
 
 .kpi-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
 .kpi-label {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
+  line-height: 1.35;
 }
 
 .kpi-icon {
   width: 34px;
   height: 34px;
+  min-width: 34px;
   border-radius: var(--r-md);
   display: inline-flex;
   align-items: center;
@@ -760,12 +830,18 @@ a {
   color: var(--primary);
 }
 
+.kpi-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
 .kpi-value {
   font-family: var(--font-head);
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.18;
   letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .kpi-sub {
@@ -779,13 +855,14 @@ a {
 }
 
 /* --------------------------------------------------------------------------
-   CARDS, BUTTONS, INPUTS, BADGES & TABLES
+   CARDS, HORIZONTAL ICON BUTTONS, INPUTS, BADGES & TABLES
    -------------------------------------------------------------------------- */
 .card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--r-lg);
   padding: 18px 20px;
+  min-width: 0;
 }
 
 .card-head {
@@ -815,8 +892,8 @@ a {
 }
 
 .btn {
-  min-height: 42px;
-  padding: 0 15px;
+  min-height: 40px;
+  padding: 0 14px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-color);
   background: var(--bg-card);
@@ -880,7 +957,95 @@ a {
   width: 100%;
 }
 
-/* Forms & Inputs (44px height per DESIGN.md) */
+/* Tombol Aksi Menyamping (Edit, Salin, Hapus — Persis Gaya Kendaraan!) */
+.action-row-inline {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  gap: 6px;
+}
+
+.act-icon-btn {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.act-icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.act-icon-btn:hover {
+  background: var(--bg-hover);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.act-icon-btn.danger {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+.act-icon-btn.danger:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #FFFFFF;
+}
+
+/* Mini inline buttons untuk kelola Kategori/Satuan/Lokasi di Modal Barang */
+.label-with-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mini-tool-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.mini-tool-btn {
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mini-tool-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.mini-tool-btn.danger:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Forms & Inputs */
 .form-group {
   display: flex;
   flex-direction: column;
@@ -896,8 +1061,8 @@ a {
 
 .input, select.input, textarea.input {
   width: 100%;
-  min-height: 44px;
-  padding: 9px 13px;
+  min-height: 42px;
+  padding: 8px 12px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-color);
   background: var(--bg-input);
@@ -906,7 +1071,7 @@ a {
 }
 
 textarea.input {
-  min-height: 82px;
+  min-height: 80px;
   resize: vertical;
 }
 
@@ -940,10 +1105,11 @@ textarea.input {
 }
 
 .search-box {
-  flex: 1 1 260px;
+  flex: 1 1 240px;
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .search-box svg {
@@ -957,7 +1123,7 @@ textarea.input {
 
 .search-box .input {
   padding-left: 38px;
-  padding-right: 48px;
+  padding-right: 44px;
 }
 
 .kbd-hint {
@@ -973,7 +1139,7 @@ textarea.input {
   pointer-events: none;
 }
 
-/* Horizontal Pill Tab Bar (Preserves scroll & centers active tab - PRD 5.15) */
+/* Horizontal Pill Tab Bar */
 .tab-bar {
   display: flex;
   align-items: center;
@@ -987,19 +1153,17 @@ textarea.input {
   scrollbar-width: none;
 }
 
-.tab-bar::-webkit-scrollbar {
-  display: none;
-}
+.tab-bar::-webkit-scrollbar { display: none; }
 
 .tab-btn {
   min-height: 38px;
-  padding: 0 15px;
+  padding: 0 14px;
   border-radius: var(--r-md);
   border: none;
   background: transparent;
   color: var(--text-secondary);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: 13px;
   cursor: pointer;
   white-space: nowrap;
   flex-shrink: 0;
@@ -1069,7 +1233,7 @@ textarea.input {
 .badge-info    { background: var(--info-bg);    color: var(--info);    border-color: var(--info-border); }
 .badge-neutral { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-color); }
 
-/* Data Tables */
+/* Data Tables (Desktop) */
 .table-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
@@ -1134,11 +1298,15 @@ table.data-table {
 .stock-bar {
   width: 100%;
   max-width: 140px;
-  height: 5px;
+  height: 6px;
   border-radius: 99px;
   background: var(--border-subtle);
   overflow: hidden;
   margin-top: 5px;
+}
+
+.stock-bar.full {
+  max-width: none;
 }
 
 .stock-bar > i {
@@ -1147,8 +1315,53 @@ table.data-table {
   border-radius: 99px;
 }
 
+/* Mobile Stacked Cards (Simpel Tanpa Geser Horizontal!) */
+.m-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m-card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m-thumb-box {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  border-radius: 11px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.m-thumb-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.m-thumb-box svg {
+  width: 22px;
+  height: 22px;
+}
+
 /* --------------------------------------------------------------------------
-   POS COUNTER 3-ZONE SPLIT LAYOUT (screen (03).png & screen (02).png)
+   POS COUNTER 3-ZONE LAYOUT & INLINE STEPPER [- | 1 | +]
    -------------------------------------------------------------------------- */
 .pos-layout {
   display: grid;
@@ -1164,25 +1377,34 @@ table.data-table {
   min-width: 0;
 }
 
+.pos-mob-billbar {
+  display: none;
+}
+
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
   gap: 12px;
 }
 
 .prod-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--r-lg);
+  border-radius: 14px;
   padding: 13px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 10px;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  min-width: 0;
+  transition: border-color 0.15s ease;
 }
 
 .prod-card:hover {
+  border-color: var(--primary);
+}
+
+.prod-card.in-cart {
   border-color: var(--primary);
 }
 
@@ -1192,7 +1414,7 @@ table.data-table {
 
 .prod-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
@@ -1216,10 +1438,10 @@ table.data-table {
 .prod-thumb {
   width: 48px;
   height: 48px;
-  border-radius: var(--r-md);
+  min-width: 48px;
+  border-radius: 10px;
   object-fit: cover;
   border: 1px solid var(--border-subtle);
-  flex-shrink: 0;
 }
 
 .unit-pills {
@@ -1247,7 +1469,7 @@ table.data-table {
 
 .prod-bottom {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   padding-top: 6px;
@@ -1258,12 +1480,70 @@ table.data-table {
   font-family: var(--font-head);
   font-weight: 700;
   font-size: 15.5px;
+  color: var(--primary);
 }
 
 .prod-price small {
   font-weight: 500;
   font-size: 11.5px;
   color: var(--text-muted);
+}
+
+/* Inline Stepper di Kartu Kasir [- | 1 | +] seperti Gambar Referensi */
+.pos-inline-stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  border: 1px solid var(--border-color);
+  border-radius: 11px;
+  background: var(--bg-card);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.pos-inline-stepper .step-minus {
+  width: 36px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-inline-stepper .step-minus:hover {
+  background: var(--bg-hover);
+}
+
+.pos-inline-stepper .step-qty {
+  min-width: 34px;
+  padding: 0 4px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.pos-inline-stepper .step-plus {
+  width: 38px;
+  height: 100%;
+  border: none;
+  background: var(--primary);
+  color: #FFFFFF;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pos-inline-stepper .step-plus:hover {
+  background: var(--primary-hover);
 }
 
 /* Right Cart / Parallel Bill Drawer */
@@ -1354,7 +1634,6 @@ table.data-table {
   gap: 8px;
 }
 
-/* Quantity Stepper (40px touch targets per DESIGN.md) */
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -1365,8 +1644,8 @@ table.data-table {
 }
 
 .stepper button {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border: none;
   background: transparent;
   font-weight: 700;
@@ -1379,8 +1658,8 @@ table.data-table {
 }
 
 .stepper input {
-  width: 52px;
-  height: 36px;
+  width: 50px;
+  height: 34px;
   border: none;
   background: transparent;
   text-align: center;
@@ -1406,8 +1685,8 @@ table.data-table {
 }
 
 .sum-input-inline {
-  width: 105px;
-  height: 30px;
+  width: 112px;
+  height: 32px;
   padding: 2px 8px;
   border-radius: 6px;
   border: 1px solid var(--border-color);
@@ -1432,14 +1711,14 @@ table.data-table {
 
 .sum-total-val {
   font-family: var(--font-head);
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
   color: var(--primary);
   letter-spacing: -0.02em;
 }
 
 /* --------------------------------------------------------------------------
-   SETTINGS THERMAL RECEIPT PREVIEW BOX (screen (06).png)
+   SETTINGS THERMAL RECEIPT PREVIEW BOX
    -------------------------------------------------------------------------- */
 .thermal-preview-stage {
   background: #0B1220;
@@ -1478,7 +1757,7 @@ table.data-table {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 14px;
   overflow-y: auto;
 }
 
@@ -1496,11 +1775,11 @@ table.data-table {
 }
 
 .modal-box.lg {
-  max-width: 780px;
+  max-width: 760px;
 }
 
 .modal-head {
-  padding: 16px 20px;
+  padding: 15px 18px;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
@@ -1509,18 +1788,18 @@ table.data-table {
 }
 
 .modal-head h3 {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
 }
 
 .modal-body {
-  padding: 18px 20px;
+  padding: 16px 18px;
   overflow-y: auto;
   flex: 1;
 }
 
 .modal-foot {
-  padding: 13px 20px;
+  padding: 12px 18px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   display: flex;
@@ -1560,7 +1839,7 @@ table.data-table {
 .toast-item.warning { border-left-color: #F59E0B; }
 
 /* --------------------------------------------------------------------------
-   MOBILE BOTTOM PILL NAVIGATION & FLOATING CART BAR (screen (02) & (07))
+   MOBILE ZERO-SCROLL RESPONSIVE UI (Sesuai 5 Screenshot Mobile Pengguna!)
    -------------------------------------------------------------------------- */
 .mobile-bottom-nav,
 .mobile-cart-bar {
@@ -1576,13 +1855,14 @@ table.data-table {
 .ops-card {
   background: var(--bg-card);
   border: 1px solid var(--border-color);
-  border-radius: var(--r-lg);
+  border-radius: 14px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   cursor: pointer;
   text-align: left;
+  min-width: 0;
 }
 
 .ops-card:hover {
@@ -1594,31 +1874,86 @@ table.data-table {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .pos-layout {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 335px;
   }
 }
 
 @media (max-width: 920px) {
-  .app-shell,
-  .app-shell.collapsed {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .sidebar {
     display: none;
   }
 
-  .topbar {
-    padding: 0 14px;
+  .main-area {
+    margin-left: 0 !important;
   }
 
+  .topbar {
+    height: 58px;
+    padding: 0 12px;
+  }
+
+  .mob-topbar-logo {
+    display: inline-flex;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    border-radius: 10px;
+    cursor: default;
+  }
+
+  .topbar-sep,
+  .topbar-crumb,
+  #sync-status-pill,
   .shift-chip,
-  .role-chip {
-    display: none;
+  .role-chip,
+  #topbar-avatar {
+    display: none !important;
+  }
+
+  .topbar-title-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .topbar-store {
+    font-size: 15px;
+    line-height: 1.15;
+  }
+
+  .mob-sub-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+
+  .mob-pos-dot {
+    color: var(--success);
+    font-weight: 600;
+  }
+
+  .mob-role-pill {
+    background: var(--primary-soft);
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.03em;
   }
 
   .view-container {
-    padding: 14px 14px 104px;
+    padding: 12px 12px 104px;
+  }
+
+  .page-header {
+    margin-bottom: 12px;
+  }
+
+  .page-header h1 {
+    font-size: 19px;
   }
 
   .grid-2col,
@@ -1627,13 +1962,74 @@ table.data-table {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* POS Mobile Single Column + Floating Cart Drawer */
+  /* 2x2 KPI Grid Compact di Mobile (Persis Gambar 4!) */
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .kpi-card {
+    padding: 13px;
+    border-radius: 14px;
+  }
+
+  .kpi-value {
+    font-size: 21px;
+  }
+
+  .kpi-icon {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  /* Sembunyikan tabel lebar di mobile, tampilkan kartu vertikal tanpa geser */
+  .desktop-only {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* POS Kasir Mobile Compact Horizontal List (Persis Gambar 6!) */
   .pos-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .pos-catalog {
-    padding: 14px 14px 158px;
+    padding: 12px 12px 164px;
+    gap: 10px;
+  }
+
+  .pos-mob-billbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .pos-mob-bill-active {
+    flex: 1;
+    min-width: 0;
+    border: 1.5px solid var(--primary);
+    background: var(--bg-card);
+    border-radius: 12px;
+    padding: 7px 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .product-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .prod-card {
+    padding: 12px;
   }
 
   .pos-cart {
@@ -1642,31 +2038,35 @@ table.data-table {
     z-index: 95;
     height: 100vh;
     top: 0;
+    border-left: none;
     transform: translateY(105%);
-    transition: transform 0.24s ease;
+    transition: transform 0.22s ease;
   }
 
   .pos-cart.mobile-open {
     transform: translateY(0);
   }
 
+  /* Floating Blue Cart Bar di atas Bottom Nav (Gambar 6) */
   .mobile-cart-bar {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: 78px;
+    bottom: 76px;
     z-index: 48;
     background: var(--primary);
     color: #FFFFFF;
-    border-radius: var(--r-lg);
+    border-radius: 16px;
     padding: 10px 14px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.38);
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35);
+    cursor: pointer;
   }
 
+  /* Bottom Pill Navigation: Hanya tab aktif menampilkan teks, sisanya ikon bersih! */
   .mobile-bottom-nav {
     position: fixed;
     left: 12px;
@@ -1676,57 +2076,61 @@ table.data-table {
     background: #0F172A;
     border: 1px solid #1E293B;
     border-radius: var(--r-pill);
-    padding: 5px 8px;
-    display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 4px;
-    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
   }
 
   .mob-nav-item {
-    min-height: 48px;
+    height: 44px;
+    min-width: 44px;
     border: none;
     background: transparent;
     color: #94A3B8;
     border-radius: var(--r-pill);
-    display: flex;
-    flex-direction: column;
+    display: inline-flex;
+    flex-direction: row;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    font-size: 10.5px;
+    gap: 7px;
+    font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    padding: 4px 2px;
+    padding: 0 10px;
+    flex: 1;
+    transition: all 0.18s ease;
+  }
+
+  .mob-nav-item span {
+    display: none;
   }
 
   .mob-nav-item svg {
     width: 19px;
     height: 19px;
+    flex-shrink: 0;
   }
 
   .mob-nav-item.active {
     background: var(--primary);
     color: #FFFFFF;
+    flex: 1.7;
+    padding: 0 16px;
+  }
+
+  .mob-nav-item.active span {
+    display: inline;
+    white-space: nowrap;
   }
 
   .toast-stack {
-    bottom: 84px;
-    left: 14px;
-    right: 14px;
+    bottom: 78px;
+    left: 12px;
+    right: 12px;
     max-width: none;
-  }
-}
-
-@media (max-width: 520px) {
-  .kpi-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .kpi-value {
-    font-size: 24px;
-  }
-  .product-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1738,7 +2142,7 @@ table.data-table {
 }
 
 /* --------------------------------------------------------------------------
-   THERMAL RECEIPT & DOCUMENT PRINT ENGINE (PRD 5.4 — Tepi ke Tepi Presisi)
+   THERMAL RECEIPT & DOCUMENT PRINT ENGINE
    -------------------------------------------------------------------------- */
 #print-area {
   display: none;

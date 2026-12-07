@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>TB. Kian Jaya — POS Material &amp; Kasir Toko Bangunan</title>
+  <meta name="description" content="Sistem Kasir Toko Bangunan Multi-Satuan, Gudang, Piutang, Armada &amp; Nota Thermal Offline-First">
+  <meta name="theme-color" content="#2563EB">
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap">
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <!-- Boot Watchdog Overlay (PRD 5.14: Tampil tombol darurat bila macet > 20 detik) -->
+  <div id="boot-overlay" class="boot-overlay" role="status" aria-live="polite">
+    <div class="brand-tile" aria-hidden="true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+    </div>
+    <div class="spinner"></div>
+    <div id="boot-msg" class="fw-600">Menyiapkan Sistem Kasir TB. Kian Jaya...</div>
+    <div id="boot-watchdog" hidden style="max-width:360px;display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+      <p class="text-muted" style="margin:0;font-size:13px;">Pemuatan memakan waktu lebih lama dari biasanya (koneksi lambat atau cache tertahan).</p>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.location.reload()">Muat Ulang</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="window.ApiStore && window.ApiStore.clearCacheAndReload()">Hapus Data Sementara &amp; Muat Ulang</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halaman Verifikasi Publik QR HMAC (gas-doc-engine & gas-tagihan-pembayaran) -->
+  <div id="verify-root" hidden></div>
+
+  <!-- Halaman Login (screen (05).png) -->
+  <div id="login-root" class="login-shell" hidden>
+    <div class="login-card">
+      <div class="login-head">
+        <div class="brand-tile" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <h1 id="login-store-title">TB. Kian Jaya</h1>
+        <p>Masuk ke Sistem Kasir &amp; Operasional</p>
+      </div>
+
+      <form id="login-form" autocomplete="on">
+        <div class="form-group">
+          <label for="login-email">Email (atau <code>darurat</code>)</label>
+          <input id="login-email" class="input" type="text" placeholder="admin@kianjaya.co.id" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="login-pin">PIN 6-Digit / Sandi Darurat</label>
+          <div style="position:relative;display:flex;align-items:center;">
+            <input id="login-pin" class="input" type="password" placeholder="••••••" required autocomplete="current-password" style="padding-right:44px;">
+            <button type="button" id="btn-toggle-pin" class="icon-btn" aria-label="Tampilkan PIN" style="position:absolute;right:4px;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" class="badge badge-danger" hidden style="width:100%;justify-content:center;padding:8px;margin-bottom:12px;"></div>
+        <button type="submit" id="btn-login-submit" class="btn btn-primary btn-lg btn-block">Masuk</button>
+      </form>
+
+      <div id="demo-login-helper" class="login-foot" hidden>
+        <small class="text-muted">Mode Pratinjau Lokal Aktif (<code>GAS_URL</code> belum diisi):</small>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="btn btn-sm" data-demo-login="admin@kianjaya.co.id">Isi Akun Admin</button>
+          <button type="button" class="btn btn-sm" data-demo-login="kasir@kianjaya.co.id">Isi Akun Kasir</button>
+        </div>
+      </div>
+
+      <div class="login-foot">
+        <button type="button" class="btn btn-sm" style="border:none;color:var(--text-muted);" onclick="window.ApiStore.clearCacheAndReload()">
+          ↻ Hapus data sementara &amp; muat ulang
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kerangka Utama SPA (0ms Client-Side Navigation, Iframe-Safe) -->
+  <div id="app-root" class="app-shell" hidden>
+    <!-- Ink Navy Sidebar (Klik ikon kotak biru 44px untuk ciutkan/lebarkan - PRD 5.15) -->
+    <aside class="sidebar" aria-label="Menu Utama">
+      <div class="sidebar-brand">
+        <button type="button" id="btn-brand-collapse" class="brand-tile" title="Klik logo untuk menciutkan / melebarkan menu" aria-label="Ciutkan atau lebarkan bilah menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </button>
+        <div class="brand-meta">
+          <div class="brand-title" id="sidebar-store-name">TB. Kian Jaya</div>
+          <div class="brand-sub">POS MATERIAL</div>
+        </div>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-user">
+          <div class="avatar-circle" id="sidebar-avatar">AT</div>
+          <div class="sidebar-user-meta">
+            <b id="sidebar-user-name">Admin Toko</b>
+            <small id="sidebar-user-role">Administrator</small>
+          </div>
+          <button type="button" id="btn-logout-side" class="icon-ghost-dark" title="Keluar / Ganti Akun" aria-label="Keluar akun">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Area Utama -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="topbar-store" id="topbar-store-name">TB. Kian Jaya</span>
+          <span class="text-muted">&rsaquo;</span>
+          <span class="topbar-crumb" id="topbar-page-title">Beranda</span>
+          <span id="sync-status-pill" class="sync-pill"><span class="dot"></span><span id="sync-status-text">Tersinkron</span></span>
+        </div>
+
+        <div class="topbar-right">
+          <span id="topbar-shift" class="shift-chip">Shift Pagi</span>
+          <span id="topbar-role" class="role-chip">ADMIN</span>
+
+          <button type="button" id="btn-pwa-install" class="btn btn-primary btn-sm" hidden title="Instal Aplikasi Kasir ke Perangkat">
+            ⬇ Pasang App
+          </button>
+
+          <button type="button" id="btn-sync-paksa" class="icon-btn" title="Sinkronkan Paksa dari Google Sheets" aria-label="Sinkronkan data">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+
+          <button type="button" id="btn-theme-toggle" class="icon-btn" title="Ganti Mode Terang / Gelap" aria-label="Ganti tema warna">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+
+          <button type="button" id="btn-notif-bell" class="icon-btn" title="Pengingat Pajak, Servis &amp; Persetujuan" aria-label="Buka pengingat">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="notif-bell-dot" class="notif-dot" hidden></span>
+          </button>
+
+          <div class="avatar-circle" id="topbar-avatar" title="Akun Aktif" style="cursor:pointer;">AT</div>
+        </div>
+      </header>
+
+      <!-- Spanduk Mode Offline & Antrean Sinkronisasi (PRD 5.1 & 5.14) -->
+      <div id="offline-banner" class="offline-banner" hidden>
+        <span id="offline-banner-text">⚡ Mode Offline Aktif — Kasir tetap dapat melayani penjualan. Data akan dikirim otomatis saat internet kembali.</span>
+        <button type="button" class="btn btn-sm" onclick="window.ApiStore.drainQueue()">Coba Sinkronkan</button>
+      </div>
+
+      <!-- Kontainer Halaman Dinamis 0ms -->
+      <main id="view-container" class="view-container"></main>
+    </div>
+
+    <!-- Bilah Navigasi Bawah Ponsel 5 Menu (screen (02) & (07)) -->
+    <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <!-- Modal Dinamis & Toast Stack -->
+  <div id="modal-root" hidden></div>
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+  <div id="print-area"></div>
+
+  <script src="./js/config.js"></script>
+  <script src="./js/qr-hmac.js"></script>
+  <script src="./js/struk-printer.js"></script>
+  <script src="./js/api-store.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

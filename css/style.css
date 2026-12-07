@@ -68,6 +68,8 @@
 
   --shadow-modal: 0 16px 40px rgba(15, 23, 42, 0.22);
   --backdrop: rgba(15, 23, 42, 0.6);
+  --scroll-thumb: #CBD5E1;
+  --scroll-thumb-hover: #94A3B8;
 }
 
 /* Dark Mode Tokens */
@@ -112,6 +114,8 @@
 
   --shadow-modal: 0 16px 40px rgba(0, 0, 0, 0.55);
   --backdrop: rgba(8, 14, 26, 0.78);
+  --scroll-thumb: #2A3447;
+  --scroll-thumb-hover: #3E4C66;
   color-scheme: dark;
 }
 
@@ -122,41 +126,55 @@
   box-sizing: border-box;
 }
 
-/* Hapus total panah atas & bawah di indikator scroll (Chrome/Edge/Safari/Firefox) */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+/* Hapus TOTAL panah atas & bawah scrollbar di Chrome/Edge/Safari:
+   PENTING: Jangan pasang scrollbar-width di luar @supports karena Chrome 121+
+   akan mengabaikan ::-webkit-scrollbar-button bila scrollbar-width aktif! */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
 }
 
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-*::-webkit-scrollbar-button,
-*::-webkit-scrollbar-button:single-button,
-*::-webkit-scrollbar-button:vertical:decrement,
-*::-webkit-scrollbar-button:vertical:increment,
-*::-webkit-scrollbar-button:horizontal:decrement,
-*::-webkit-scrollbar-button:horizontal:increment,
-*::-webkit-scrollbar-corner {
+::-webkit-scrollbar-button,
+::-webkit-scrollbar-button:single-button,
+::-webkit-scrollbar-button:start:decrement,
+::-webkit-scrollbar-button:end:increment,
+::-webkit-scrollbar-button:vertical:start:increment,
+::-webkit-scrollbar-button:vertical:end:decrement,
+::-webkit-scrollbar-button:vertical:decrement,
+::-webkit-scrollbar-button:vertical:increment,
+::-webkit-scrollbar-button:horizontal:decrement,
+::-webkit-scrollbar-button:horizontal:increment {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
+  -webkit-appearance: none !important;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-track-piece,
+::-webkit-scrollbar-corner {
   background: transparent !important;
 }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
+::-webkit-scrollbar-thumb {
+  background-color: var(--scroll-thumb);
+  border-radius: 9999px;
 }
 
-*::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.45);
-  border-radius: 999px;
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scroll-thumb-hover);
 }
 
-*::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.72);
+.sidebar ::-webkit-scrollbar-thumb,
+.sidebar::-webkit-scrollbar-thumb {
+  background-color: #2A3447;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
 }
 
 html {
@@ -1378,7 +1396,201 @@ table.data-table {
 }
 
 .pos-mob-billbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pos-mob-bill-active {
+  min-width: 170px;
+  border: 1.5px solid var(--primary);
+  background: var(--primary-soft);
+  border-radius: 12px;
+  padding: 7px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pos-desktop-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  height: 100%;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pos-mobile-row {
   display: none;
+}
+
+.pos-card-banner {
+  width: 100%;
+  height: 112px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  display: block;
+}
+
+.prod-card.in-cart {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+/* Segmented Toggle & Compact Absensi Calendar (Tabel Tanggal Lebih Kecil!) */
+.seg-toggle {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  gap: 3px;
+}
+
+.seg-toggle button {
+  min-height: 34px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.seg-toggle button.active {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.disc-mode-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.disc-mode-toggle button {
+  height: 28px;
+  padding: 0 9px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.disc-mode-toggle button.active {
+  background: var(--primary);
+  color: #FFFFFF;
+}
+
+.absen-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 335px));
+  gap: 14px;
+}
+
+.absen-emp-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.absen-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.absen-stat-strip b {
+  display: block;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.absen-stat-strip small {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.cal-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.cal-day-head {
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding-bottom: 2px;
+}
+
+.cal-cell {
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.cal-cell:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.cal-cell.empty {
+  background: transparent;
+  border-color: transparent;
+  cursor: default;
+}
+
+.cal-cell.hadir {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success-border);
+  font-weight: 700;
+}
+
+.cal-cell.izin {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
+  font-weight: 700;
+}
+
+.cal-cell.alpa {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger-border);
+  font-weight: 700;
+}
+
+.cal-cell.today {
+  box-shadow: inset 0 0 0 1.5px var(--primary);
 }
 
 .product-grid {
@@ -2005,22 +2217,27 @@ table.data-table {
     gap: 10px;
   }
 
-  .pos-mob-billbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
+  .pos-desktop-card {
+    display: none !important;
+  }
+
+  .pos-mobile-row {
+    display: flex !important;
+    flex-direction: column;
     gap: 8px;
+  }
+
+  .prod-card.in-cart {
+    background: var(--bg-card);
+  }
+
+  .absen-cal-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .pos-mob-bill-active {
     flex: 1;
     min-width: 0;
-    border: 1.5px solid var(--primary);
-    background: var(--bg-card);
-    border-radius: 12px;
-    padding: 7px 12px;
-    text-align: left;
-    cursor: pointer;
   }
 
   .product-grid {

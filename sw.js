@@ -2,7 +2,7 @@
    TB. Kian Jaya POS — Offline-First PWA Service Worker
    Tetap dapat dibuka dari nol saat listrik padam / internet mati!
    ========================================================================== */
-const CACHE_NAME = 'tb-kasirku-pwa-v2.3.0';
+const CACHE_NAME = 'tb-kasirku-pwa-v2.4.0';
 const STATIC_ASSETS = [
   './',
   './index.html',

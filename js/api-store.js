@@ -152,7 +152,7 @@
           Pelanggan: 'Pak H. Suparman (Toko Berkah)', Subtotal: 1405000, Diskon: 5000, Total: 1400000,
           Bayar: 1400000, Kembalian: 0, Metode: 'Transfer', Kasir: 'Admin Toko (Owner)',
           Status: 'Selesai', Catatan: 'Kirim ke lokasi proyek', ClientID: 'CLI-DEMO-1',
-          Shift: 'Pagi', TempoTanggal: '', Ongkir: 0, PPNPersen: 0, PPN: 0,
+          Shift: '07:00–21:00', TempoTanggal: '', Ongkir: 0, PPNPersen: 0, PPN: 0,
           qrToken: 'TRX-' + today.replace(/-/g, '') + '-0001.DEMOQR99A1'
         },
         {
@@ -160,7 +160,7 @@
           Pelanggan: 'CV Bangun Mandiri', Subtotal: 3825000, Diskon: 0, Total: 3825000,
           Bayar: 1000000, Kembalian: 0, Metode: 'Piutang', Kasir: 'Budi Prasetyo',
           Status: 'Piutang', Catatan: 'DP 1 Juta, sisa tempo', ClientID: 'CLI-DEMO-2',
-          Shift: 'Pagi', TempoTanggal: in22, Ongkir: 0, PPNPersen: 0, PPN: 0,
+          Shift: '07:00–21:00', TempoTanggal: in22, Ongkir: 0, PPNPersen: 0, PPN: 0,
           qrToken: 'TRX-' + today.replace(/-/g, '') + '-0002.DEMOQR99B2'
         }
       ],
@@ -237,7 +237,7 @@
         { ID: 'KRY-003', Nama: 'Siti Rahma', Email: 'siti@kianjaya.co.id', Role: 'Kasir', Aktif: 'Ya', _demoPin: '123456' }
       ],
       absensi: [
-        { ID: 'ABS-001', Tanggal: today, Karyawan: 'Budi Prasetyo', JamMasuk: '06:55', JamPulang: '', Keterangan: 'Hadir Shift Pagi' }
+        { ID: 'ABS-001', Tanggal: today, Karyawan: 'Budi Prasetyo', JamMasuk: '06:55', JamPulang: '', Keterangan: 'Hadir' }
       ],
       gaji: [
         { ID: 'GJI-001', Karyawan: 'Budi Prasetyo', Jenis: 'Bulanan', Nominal: 3800000, BerlakuMulai: '2026-01-01', DiubahOleh: 'Admin Toko (Owner)' },
@@ -334,6 +334,8 @@
         pelanggan: 'Umum / Walk-in',
         waPelanggan: '',
         items: [],
+        diskonMode: 'rp',
+        diskonInput: 0,
         diskonNota: 0,
         ppnPersen: Number((this.data && this.data.pengaturan && this.data.pengaturan.ppn_default) || 0),
         ongkir: 0,
